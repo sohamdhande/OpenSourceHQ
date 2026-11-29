@@ -60,7 +60,7 @@ spec:
         runAsGroup: 1001
       containers:
         - name: opensourcehq
-          image: ghcr.io/sohamdhande/opensourcehq:f96096f
+          image: ghcr.io/sohamdhande/opensourcehq:f58de38
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 3000
