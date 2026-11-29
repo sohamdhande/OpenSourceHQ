@@ -4,6 +4,7 @@ import { getSession } from "@/server/auth/session";
 import { canViewMentee } from "@/server/authorization/policies";
 import { redirect } from "next/navigation";
 import { MenteeProfileClient } from "./mentee-profile-client";
+import { MeetingNotesPanel } from "@/components/mentees/meeting-notes-panel";
 import { computeGitHubStats } from "@/features/github/github-stats";
 
 export default async function MenteeProfileDetailPage({
@@ -195,18 +196,21 @@ export default async function MenteeProfileDetailPage({
   }));
 
   return (
-    <MenteeProfileClient
-      mentee={mentee}
-      orgId={org.id}
-      orgSlug={params.orgSlug}
-      initialTab={searchParams.tab || "overview"}
-      githubActivities={githubActivities}
-      githubStats={githubStats}
-      menteeRepositories={serializedMenteeRepositories}
-      blockers={blockers}
-      discussionPosts={discussionPosts}
-      discussionComments={discussionComments}
-      currentUserId={session.id}
-    />
+    <>
+      <MenteeProfileClient
+        mentee={mentee}
+        orgId={org.id}
+        orgSlug={params.orgSlug}
+        initialTab={searchParams.tab || "overview"}
+        githubActivities={githubActivities}
+        githubStats={githubStats}
+        menteeRepositories={serializedMenteeRepositories}
+        blockers={blockers}
+        discussionPosts={discussionPosts}
+        discussionComments={discussionComments}
+        currentUserId={session.id}
+      />
+      <MeetingNotesPanel orgId={org.id} menteeId={mentee.id} currentUserId={session.id} />
+    </>
   );
 }

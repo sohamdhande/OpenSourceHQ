@@ -48,6 +48,11 @@ export async function createDiscussionPost(
       title,
       content,
     },
+    include: {
+      author: { select: { id: true, name: true, imageUrl: true } },
+      cohort: { select: { id: true, name: true } },
+      _count: { select: { comments: true } },
+    },
   });
 
   await logAudit({

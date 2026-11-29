@@ -2,6 +2,7 @@ import crypto from "crypto";
 import prisma from "@/lib/db";
 import { GitHubActivityType, WebhookStatus } from "@prisma/client";
 import { logAudit } from "@/lib/audit";
+import { syncPullRequestToTasks } from "@/features/tasks/task-pr-sync";
 
 /**
  * GitHub Integration & Webhook Ingestion Service
@@ -205,6 +206,17 @@ async function normalizeAndStoreActivity(
       occurredAt: webhookDate(action === "closed" ? pr.closed_at : action === "reopened" ? pr.updated_at : pr.created_at),
       metadata: { number: Number(pr.number), action: action || "" },
     });
+    if (typeof pr.html_url === "string" && githubAccount?.userId) {
+      await syncPullRequestToTasks({
+        organizationId: repository.organizationId,
+        repositoryId: repository.id,
+        menteeUserId: githubAccount.userId,
+        prUrl: pr.html_url,
+        prTitle: String(pr.title || ""),
+        prBody: typeof pr.body === "string" ? pr.body : null,
+        prNumber: Number(pr.number),
+      }).catch((err) => console.error("Task PR auto-sync failed:", err));
+    }
     return;
   }
 

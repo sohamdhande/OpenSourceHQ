@@ -1,6 +1,7 @@
 import prisma from "@/lib/db";
 import { TaskPriority, TaskAssignmentStatus, TaskReviewDecision } from "@prisma/client";
 import { logAudit } from "@/lib/audit";
+import { notifyMenteeOfTaskReviewEmail, notifyMenteesOfTaskAssignedEmail } from "@/lib/email/evaluation-mailer";
 import { SessionUser } from "@/server/auth/session";
 import { canManageTask, canUseSelfTracking } from "@/server/authorization/policies";
 
@@ -221,19 +222,32 @@ export async function createTask(user: SessionUser, input: CreateTaskInput) {
       } : undefined,
     },
     include: {
+      creator: { select: { id: true, name: true } },
       assignments: { include: { mentee: { select: { id: true, name: true, email: true } } } },
       repository: { select: { id: true, fullName: true, url: true } },
       cohort: { select: { id: true, name: true } },
     },
   });
 
-  if (assigneeIds.length) await prisma.notification.createMany({
-    data: assigneeIds.map((menteeId) => ({
-      organizationId: input.organizationId, userId: menteeId, type: "TASK_ASSIGNED", title: "New task assigned",
-      body: `You were assigned: "${input.title.trim()}" by ${user.name}`,
-      targetUrl: `/org/${organization.slug}/student/tasks`,
-    })),
-  });
+  if (assigneeIds.length) {
+    await prisma.notification.createMany({
+      data: assigneeIds.map((menteeId) => ({
+        organizationId: input.organizationId, userId: menteeId, type: "TASK_ASSIGNED", title: "New task assigned",
+        body: `You were assigned: "${input.title.trim()}" by ${user.name}`,
+        targetUrl: `/org/${organization.slug}/student/tasks`,
+      })),
+    });
+
+    notifyMenteesOfTaskAssignedEmail({
+      organizationId: input.organizationId,
+      menteeIds: assigneeIds,
+      assignerName: user.name,
+      taskTitle: task.title,
+      description: task.description,
+      priority: task.priority,
+      dueAt,
+    }).catch((err) => console.error("Failed to send task assignment email:", err));
+  }
 
   await logAudit({
     organizationId: input.organizationId,
@@ -365,6 +379,15 @@ export async function reviewTaskAssignment(
     targetId: assignmentId,
     metadata: { decision, status: newStatus },
   });
+
+  notifyMenteeOfTaskReviewEmail({
+    organizationId: assignment.task.organizationId,
+    menteeId: assignment.menteeId,
+    reviewerName: user.name,
+    taskTitle: assignment.task.title,
+    decision,
+    comment: comment.trim(),
+  }).catch((err) => console.error("Failed to send task review email:", err));
 
   return { review, updated };
 }

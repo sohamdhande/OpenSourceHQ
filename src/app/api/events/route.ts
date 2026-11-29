@@ -4,6 +4,8 @@ import { getSession } from "@/server/auth/session";
 import prisma from "@/lib/db";
 import { EventCreateSchema } from "@/lib/schemas";
 import { logAudit } from "@/lib/audit";
+import { canViewMentee } from "@/server/authorization/policies";
+import { notifyMenteesOfEventScheduledEmail } from "@/lib/email/evaluation-mailer";
 
 export async function GET(req: NextRequest) {
   const session = await getSession();
@@ -54,7 +56,7 @@ export async function POST(req: NextRequest) {
   try {
     const parsed = EventCreateSchema.safeParse(await req.json());
     if (!parsed.success) return NextResponse.json({ error: { code: "VALIDATION_ERROR", message: parsed.error.message } }, { status: 400 });
-    const { organizationId, cohortId, title, description, startsAt, endsAt, meetingUrl, location } = parsed.data;
+    const { organizationId, cohortId, title, description, startsAt, endsAt, meetingUrl, location, targetMenteeId } = parsed.data;
     const membership = session.isPlatformSuperAdmin ? null : await prisma.organizationMembership.findUnique({ where: { organizationId_userId: { organizationId, userId: session.id } } });
     if (!session.isPlatformSuperAdmin && membership?.status !== "ACTIVE") return NextResponse.json({ error: { code: "FORBIDDEN", message: "Active organization membership required" } }, { status: 403 });
     if (!session.isPlatformSuperAdmin && membership?.role !== "ORG_ADMIN" && membership?.role !== "MENTOR") return NextResponse.json({ error: { code: "FORBIDDEN", message: "Only administrators and assigned mentors can schedule events" } }, { status: 403 });
@@ -76,19 +78,46 @@ export async function POST(req: NextRequest) {
     const timezone = parsed.data.timezone || organization.timezone || "UTC";
     try { new Intl.DateTimeFormat("en-US", { timeZone: timezone }); }
     catch { return NextResponse.json({ error: { code: "INVALID_TIMEZONE", message: "The event timezone is not a valid IANA timezone." } }, { status: 400 }); }
+    if (targetMenteeId) {
+      const targetMembership = await prisma.organizationMembership.findUnique({
+        where: { organizationId_userId: { organizationId, userId: targetMenteeId } },
+      });
+      if (!targetMembership || targetMembership.status !== "ACTIVE" || targetMembership.role !== "MENTEE") {
+        return NextResponse.json({ error: { code: "INVALID_MENTEE", message: "Selected mentee is not active in this organization" } }, { status: 400 });
+      }
+      if (membership?.role === "MENTOR" && !(await canViewMentee(session, targetMenteeId, organizationId))) {
+        return NextResponse.json({ error: { code: "FORBIDDEN", message: "You can schedule 1:1 sessions only with your assigned mentees" } }, { status: 403 });
+      }
+    }
+
     const event = await prisma.event.create({
       data: { organizationId, cohortId: cohortId || null, title, description, startsAt: start, endsAt: end, timezone, meetingUrl: meetingUrl || null, location: location || null, createdById: session.id },
       include: { cohort: true },
     });
-    const recipients = await prisma.organizationMembership.findMany({
-      where: { organizationId, role: "MENTEE", status: "ACTIVE", ...(cohortId ? { user: { cohortEnrollments: { some: { cohortId, status: "ACTIVE" } } } } : {}) },
-      select: { userId: true },
-    });
-    if (recipients.length) await prisma.notification.createMany({ data: recipients.map(({ userId }) => ({
-      organizationId, userId, type: "EVENT_SCHEDULED", title: `New Event: ${title}`,
-      body: `Scheduled for ${formatDate(start)}. Check details and RSVP.`, targetUrl: `/org/${organization.slug}/student/events`,
-    })) });
-    await logAudit({ organizationId, actorId: session.id, action: "EVENT_CREATED", targetType: "Event", targetId: event.id, metadata: { title, startsAt: start.toISOString() } });
+    const recipients = targetMenteeId
+      ? [{ userId: targetMenteeId }]
+      : await prisma.organizationMembership.findMany({
+          where: { organizationId, role: "MENTEE", status: "ACTIVE", ...(cohortId ? { user: { cohortEnrollments: { some: { cohortId, status: "ACTIVE" } } } } : {}) },
+          select: { userId: true },
+        });
+    if (recipients.length) {
+      await prisma.notification.createMany({ data: recipients.map(({ userId }) => ({
+        organizationId, userId, type: "EVENT_SCHEDULED", title: `New Event: ${title}`,
+        body: `Scheduled for ${formatDate(start)}. Check details and RSVP.`, targetUrl: `/org/${organization.slug}/student/events`,
+      })) });
+      notifyMenteesOfEventScheduledEmail({
+        organizationId,
+        menteeIds: recipients.map((r) => r.userId),
+        organizerName: session.name,
+        title,
+        description,
+        startsAt: start,
+        endsAt: end,
+        location,
+        meetingUrl: meetingUrl || null,
+      }).catch((err) => console.error("Failed to send event notification email:", err));
+    }
+    await logAudit({ organizationId, actorId: session.id, action: "EVENT_CREATED", targetType: "Event", targetId: event.id, metadata: { title, startsAt: start.toISOString(), targetMenteeId: targetMenteeId || null } });
     return NextResponse.json({ success: true, event });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : "Event creation failed";

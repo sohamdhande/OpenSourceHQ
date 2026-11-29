@@ -3,6 +3,7 @@ import { GitHubActivityType } from "@prisma/client";
 import { githubInstallationRequest } from "@/features/github/github-app-service";
 import { getFreshGitHubUserAccessToken } from "@/features/github/github-auth-service";
 import { GitHubConnectionStatus } from "@prisma/client";
+import { syncPullRequestToTasks } from "@/features/tasks/task-pr-sync";
 
 const API_BASE = "https://api.github.com";
 const API_VERSION = "2022-11-28";
@@ -91,8 +92,9 @@ export async function syncSelectedGitHubRepository(repositoryId: string, organiz
     ...pullRequests.map((item) => item.user?.id),
     ...issues.map((item) => item.user?.id),
   ].filter((id): id is number => typeof id === "number").map(String))];
-  const accounts = accountIds.length ? await prisma.gitHubAccount.findMany({ where: { providerUserId: { in: accountIds } }, select: { id: true, providerUserId: true } }) : [];
+  const accounts = accountIds.length ? await prisma.gitHubAccount.findMany({ where: { providerUserId: { in: accountIds } }, select: { id: true, providerUserId: true, userId: true } }) : [];
   const accountMap = new Map(accounts.map((account) => [account.providerUserId, account.id]));
+  const userMap = new Map(accounts.map((account) => [account.providerUserId, account.userId]));
   let stored = 0;
 
   const persist = async (input: { eventId: string; type: GitHubActivityType; title: string; summary?: string | null; url?: string | null; occurredAt: Date; accountId?: number; metadata?: Record<string, string | number | boolean | null> }) => {
@@ -132,6 +134,18 @@ export async function syncSelectedGitHubRepository(repositoryId: string, organiz
     const occurredAt = parseGitHubDate(pr.updated_at || pr.created_at);
     if (!occurredAt) continue;
     pendingWrites.push({ eventId: `pr_${repository.id}_${pr.number}_${action}`, type, title: `PR #${pr.number} ${action}: ${pr.title}`, summary: pr.body, url: pr.html_url, occurredAt, accountId: pr.user?.id, metadata: { number: pr.number, action } });
+    const menteeUserId = pr.user?.id ? userMap.get(String(pr.user.id)) : null;
+    if (menteeUserId && pr.html_url) {
+      await syncPullRequestToTasks({
+        organizationId,
+        repositoryId: repository.id,
+        menteeUserId,
+        prUrl: pr.html_url,
+        prTitle: pr.title,
+        prBody: pr.body || null,
+        prNumber: pr.number,
+      }).catch(() => undefined);
+    }
   }
   for (const issue of issues) {
     if (issue.pull_request) continue;

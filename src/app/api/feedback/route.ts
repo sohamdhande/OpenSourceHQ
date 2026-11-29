@@ -3,6 +3,7 @@ import { getSession } from "@/server/auth/session";
 import prisma from "@/lib/db";
 import { FeedbackStructuredSchema } from "@/lib/schemas";
 import { logAudit } from "@/lib/audit";
+import { notifyMenteeOfFeedbackEmail } from "@/lib/email/evaluation-mailer";
 
 export async function GET(req: NextRequest) {
   const session = await getSession();
@@ -78,6 +79,14 @@ export async function POST(req: NextRequest) {
         body: `${session.name} published feedback on your progress: "${feedback.content.substring(0, 80)}"`,
         targetUrl: `/org/${organization.slug}/student/feedback`,
       } });
+      notifyMenteeOfFeedbackEmail({
+        organizationId: input.organizationId,
+        menteeId: input.menteeId,
+        mentorName: session.name,
+        category: feedback.category,
+        content: feedback.content,
+        recommendations: feedback.recommendations,
+      }).catch((err) => console.error("Failed to send feedback evaluation email:", err));
     }
     await logAudit({ organizationId: input.organizationId, actorId: session.id, action: "FEEDBACK_CREATED", targetType: "Feedback", targetId: feedback.id, metadata: { menteeId: feedback.menteeId, category: feedback.category } });
     return NextResponse.json({ success: true, feedback });

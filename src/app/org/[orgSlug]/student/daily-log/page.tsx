@@ -431,7 +431,7 @@ export default function StudentDailyLogPage({ params }: { params: { orgSlug: str
               &ldquo;{existingReport.reviews[0].comment}&rdquo;
             </p>
             <span className="text-[11px] text-muted-foreground block font-mono">
-              &mdash; {existingReport.reviews[0].reviewer.name} &bull;{" "}
+              &mdash; {existingReport.reviews[0].reviewer?.name || "Mentor"} &bull;{" "}
               {formatDateTime(existingReport.reviews[0].createdAt)}
             </span>
           </CardContent>

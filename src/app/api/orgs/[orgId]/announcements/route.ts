@@ -3,6 +3,7 @@ import { getSession } from "@/server/auth/session";
 import prisma from "@/lib/db";
 import { AnnouncementCreateSchema } from "@/lib/schemas";
 import { logAudit } from "@/lib/audit";
+import { notifyRecipientsOfAnnouncementEmail } from "@/lib/email/evaluation-mailer";
 
 function apiError(code: string, message: string, status: number) {
   return NextResponse.json({ error: { code, message } }, { status });
@@ -96,6 +97,15 @@ export async function POST(req: NextRequest, { params }: { params: { orgId: stri
           targetUrl: `/org/${organization.slug}/${recipient.role === "ORG_ADMIN" ? "admin" : recipient.role === "MENTOR" ? "mentor" : recipient.role === "OBSERVER" ? "observer" : "student"}`,
         })),
       });
+
+      notifyRecipientsOfAnnouncementEmail({
+        organizationId: params.orgId,
+        recipients,
+        authorName: session.name,
+        title: announcement.title,
+        body: announcement.body,
+        cohortName: announcement.cohort?.name || null,
+      }).catch((err) => console.error("Failed to send announcement broadcast email:", err));
     }
 
     await logAudit({ organizationId: params.orgId, actorId: session.id, action: "ANNOUNCEMENT_CREATED", targetType: "Announcement", targetId: announcement.id, metadata: { title: announcement.title, isPinned: announcement.isPinned, cohortId: announcement.cohortId } });

@@ -6,6 +6,14 @@ import { OrgRole, PlatformRoleType, UserStatus } from "@prisma/client";
 export const SESSION_COOKIE_NAME = "oshq_session";
 const SESSION_MAX_AGE = 60 * 60 * 24 * 7; // 7 days in seconds
 
+export function isAuthorizedCronRequest(authHeader: string | null): boolean {
+  const secret = process.env.CRON_SECRET;
+  if (!secret) return false;
+  const actual = Buffer.from(authHeader || "", "utf8");
+  const expected = Buffer.from(`Bearer ${secret}`, "utf8");
+  return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
+}
+
 export interface SessionUser {
   id: string;
   name: string;
@@ -57,7 +65,9 @@ export function verifyJwt(token: string): SessionPayload | null {
       .update(`${header}.${body}`)
       .digest("base64url");
 
-    if (!crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expectedSignature))) {
+    const sigBuf = Buffer.from(signature, "utf8");
+    const expectedBuf = Buffer.from(expectedSignature, "utf8");
+    if (sigBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(sigBuf, expectedBuf)) {
       return null;
     }
 
@@ -92,6 +102,9 @@ export async function getSession(): Promise<SessionUser | null> {
   });
 
   if (!user || user.status === "DEACTIVATED" || user.status === "SUSPENDED") {
+    return null;
+  }
+  if (user.sessionRevokedAt && payload.createdAt < user.sessionRevokedAt.getTime()) {
     return null;
   }
 

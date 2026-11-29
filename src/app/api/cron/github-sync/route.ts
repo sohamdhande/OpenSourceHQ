@@ -1,7 +1,7 @@
-import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { syncSelectedGitHubRepository } from "@/features/github/public-repository-sync";
+import { isAuthorizedCronRequest } from "@/server/auth/session";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -12,15 +12,10 @@ export const maxDuration = 60;
  * that have not installed this app, so these repositories need API polling.
  */
 export async function GET(request: NextRequest) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) {
+  if (!process.env.CRON_SECRET) {
     return NextResponse.json({ error: "CRON_SECRET is not configured." }, { status: 503 });
   }
-  const authHeader = request.headers.get("authorization") || "";
-  const expectedHeader = `Bearer ${secret}`;
-  const authBuf = Buffer.from(authHeader, "utf8");
-  const expectedBuf = Buffer.from(expectedHeader, "utf8");
-  if (authBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(authBuf, expectedBuf)) {
+  if (!isAuthorizedCronRequest(request.headers.get("authorization"))) {
     return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   }
 

@@ -69,7 +69,9 @@ export function verifyOAuthState(state: string, currentUserId: string): GoogleOA
   hmac.update(serialized);
   const expectedSignature = hmac.digest("base64url");
 
-  if (!crypto.timingSafeEqual(Buffer.from(signaturePart), Buffer.from(expectedSignature))) {
+  const sigBuf = Buffer.from(signaturePart || "", "utf8");
+  const expectedBuf = Buffer.from(expectedSignature, "utf8");
+  if (sigBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(sigBuf, expectedBuf)) {
     throw new Error("STATE_SIGNATURE_MISMATCH");
   }
 

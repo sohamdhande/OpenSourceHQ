@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { LinkifiedText } from "@/components/ui/linkified-text";
 import { Input } from "@/components/ui/input";
 import Link from "next/link";
 import { Search, Filter, AlertTriangle, ArrowRight, ExternalLink } from "lucide-react";
@@ -142,12 +143,16 @@ export default function StudentReportsHistoryPage({ params }: { params: { orgSlu
               <CardContent className="space-y-3 text-xs">
                 <div>
                   <span className="font-semibold text-foreground">Work Completed:</span>
-                  <p className="text-muted-foreground mt-0.5 leading-relaxed">{report.workDone}</p>
+                  <p className="text-muted-foreground mt-0.5 leading-relaxed whitespace-pre-line">
+                    <LinkifiedText text={report.workDone} />
+                  </p>
                 </div>
 
                 <div>
                   <span className="font-semibold text-foreground">Technical Learning:</span>
-                  <p className="text-muted-foreground mt-0.5 leading-relaxed">{report.learning}</p>
+                  <p className="text-muted-foreground mt-0.5 leading-relaxed whitespace-pre-line">
+                    <LinkifiedText text={report.learning} />
+                  </p>
                 </div>
 
                 {report.blockers && (
@@ -155,13 +160,17 @@ export default function StudentReportsHistoryPage({ params }: { params: { orgSlu
                     <span className="font-mono text-xs font-bold uppercase tracking-wider text-red-700 dark:text-red-400 block mb-0.5">
                       Blockers Encountered:
                     </span>
-                    <p className="text-xs text-red-900 dark:text-red-200 leading-relaxed">{report.blockers}</p>
+                    <p className="text-xs text-red-900 dark:text-red-200 leading-relaxed">
+                      <LinkifiedText text={report.blockers} />
+                    </p>
                   </div>
                 )}
 
                 <div>
                   <span className="font-semibold text-foreground">Next Goals:</span>
-                  <p className="text-muted-foreground mt-0.5">{report.nextSteps}</p>
+                  <p className="text-muted-foreground mt-0.5 whitespace-pre-line">
+                    <LinkifiedText text={report.nextSteps} />
+                  </p>
                 </div>
 
                 {report.links?.length > 0 && (
@@ -191,7 +200,7 @@ export default function StudentReportsHistoryPage({ params }: { params: { orgSlu
                     {report.reviews.map((rev: any) => (
                       <div key={rev.id} className="p-2.5 bg-muted/40 rounded-md text-[11px] space-y-1">
                         <div className="flex items-center justify-between font-medium">
-                          <span>{rev.reviewer.name}</span>
+                          <span>{rev.reviewer?.name || "Mentor"}</span>
                           <Badge variant="outline" className="text-[9px]">
                             {rev.status}
                           </Badge>

@@ -187,6 +187,11 @@ enum BlockerSource {
   GENERAL
 }
 
+enum AuthTokenType {
+  PASSWORD_RESET
+  EMAIL_VERIFICATION
+}
+
 enum EventRsvpStatus {
   YES
   NO
@@ -200,9 +205,10 @@ model User {
   emailVerifiedAt DateTime?
   passwordHash    String?
   imageUrl        String?
-  timezone        String       @default("UTC")
-  status          UserStatus   @default(ACTIVE)
-  createdAt       DateTime     @default(now())
+  timezone         String       @default("UTC")
+  status           UserStatus   @default(ACTIVE)
+  sessionRevokedAt DateTime?
+  createdAt        DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
 
   platformRole         PlatformRole?
@@ -237,6 +243,10 @@ model User {
   blockersAssigned     Blocker[]                @relation("BlockerMentor")
   memberRepositories   UserRepository[]         @relation("MemberChosenRepositories")
   repositoriesAssignedByMe UserRepository[]     @relation("MemberRepositoryAssigner")
+  authTokens           AuthToken[]
+  taskTemplatesCreated TaskTemplate[]           @relation("TaskTemplateCreator")
+  meetingNotesAsMentee MeetingNote[]            @relation("MeetingNoteMentee")
+  meetingNotesAsMentor MeetingNote[]            @relation("MeetingNoteMentor")
 }
 
 model PlatformRole {
@@ -279,6 +289,8 @@ model Organization {
   githubSyncLogs      GitHubSyncLog[]
   blockers            Blocker[]
   memberRepositories  UserRepository[]
+  taskTemplates       TaskTemplate[]
+  meetingNotes        MeetingNote[]
 }
 
 model OrganizationMembership {
@@ -346,6 +358,7 @@ model Cohort {
   discussions        DiscussionPost[]
   blockers           Blocker[]
   learningPaths      LearningPath[]
+  meetingNotes       MeetingNote[]
 
   @@unique([organizationId, slug])
   @@index([organizationId, status])
@@ -995,4 +1008,74 @@ model AuditLog {
 
   @@index([organizationId, createdAt])
   @@index([actorId, createdAt])
+}
+
+model AuthToken {
+  id        String        @id @default(cuid())
+  userId    String
+  type      AuthTokenType
+  tokenHash String        @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime      @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
+  @@index([expiresAt])
+}
+
+model TaskTemplate {
+  id             String   @id @default(cuid())
+  organizationId String
+  title          String
+  description    String?
+  createdById    String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy    User               @relation("TaskTemplateCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  items        TaskTemplateItem[]
+
+  @@index([organizationId, createdAt])
+}
+
+model TaskTemplateItem {
+  id                 String       @id @default(cuid())
+  templateId         String
+  title              String
+  description        String
+  priority           TaskPriority @default(NORMAL)
+  category           String       @default("General")
+  dueOffsetDays      Int?
+  acceptanceCriteria String?
+  sortOrder          Int          @default(0)
+
+  template TaskTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+
+  @@index([templateId, sortOrder])
+}
+
+model MeetingNote {
+  id            String    @id @default(cuid())
+  organizationId String
+  cohortId      String?
+  menteeId      String
+  mentorId      String
+  meetingDate   DateTime  @default(now())
+  agenda        String?
+  notes         String
+  actionItems   String?
+  nextMeetingAt DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  cohort       Cohort?      @relation(fields: [cohortId], references: [id], onDelete: SetNull)
+  mentee       User         @relation("MeetingNoteMentee", fields: [menteeId], references: [id], onDelete: Cascade)
+  mentor       User         @relation("MeetingNoteMentor", fields: [mentorId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, menteeId, meetingDate])
+  @@index([mentorId, meetingDate])
 }

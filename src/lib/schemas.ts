@@ -1,5 +1,17 @@
 import { z } from "zod";
 
+export const httpUrlSchema = z.string().url().refine(
+  (val) => {
+    try {
+      const protocol = new URL(val).protocol;
+      return protocol === "http:" || protocol === "https:";
+    } catch {
+      return false;
+    }
+  },
+  { message: "URL must use http:// or https://" }
+);
+
 export const LoginSchema = z.object({
   email: z.string().email(),
   password: z.string().min(6),
@@ -59,7 +71,7 @@ export const DailyReportCreateSchema = z.object({
   links: z
     .array(
       z.object({
-        url: z.string().url(),
+        url: httpUrlSchema,
         label: z.string().min(1),
         type: z.string().default("GITHUB"),
       })
@@ -79,7 +91,7 @@ export const SelfTrackedReportCreateSchema = z.object({
   links: z
     .array(
       z.object({
-        url: z.string().url(),
+        url: httpUrlSchema,
         label: z.string().min(1),
         type: z.string().default("GITHUB"),
       })
@@ -94,7 +106,7 @@ export const SelfTrackedTaskCreateSchema = z.object({
   priority: z.enum(["LOW", "NORMAL", "HIGH", "URGENT"]).default("NORMAL"),
   category: z.string().default("General"),
   repositoryId: z.string().optional().nullable(),
-  externalIssueUrl: z.string().url().optional().nullable().or(z.literal("")),
+  externalIssueUrl: httpUrlSchema.optional().nullable().or(z.literal("")),
   dueAt: z.string().optional().nullable(),
 });
 
@@ -112,7 +124,7 @@ export const TaskCreateSchema = z.object({
   priority: z.enum(["LOW", "NORMAL", "HIGH", "URGENT"]).default("NORMAL"),
   category: z.string().default("General"),
   repositoryId: z.string().optional().nullable(),
-  externalIssueUrl: z.string().url().optional().nullable().or(z.literal("")),
+  externalIssueUrl: httpUrlSchema.optional().nullable().or(z.literal("")),
   dueAt: z.string().optional().nullable(),
   acceptanceCriteria: z.string().optional().nullable(),
   assigneeIds: z.array(z.string()).default([]),
@@ -121,7 +133,7 @@ export const TaskCreateSchema = z.object({
 export const TaskSubmissionSchema = z.object({
   taskAssignmentId: z.string(),
   notes: z.string().min(3),
-  evidenceUrl: z.string().url().optional().nullable().or(z.literal("")),
+  evidenceUrl: httpUrlSchema.optional().nullable().or(z.literal("")),
 });
 
 export const TaskReviewSchema = z.object({
@@ -151,7 +163,7 @@ export const BlockerResolveSchema = z.object({
 });
 
 export const MilestoneSubmitSchema = z.object({
-  evidenceUrl: z.string().url().optional().nullable().or(z.literal("")),
+  evidenceUrl: httpUrlSchema.optional().nullable().or(z.literal("")),
   notes: z.string().min(3),
 });
 
@@ -232,7 +244,7 @@ export const RepositoryAddSchema = z.object({
   ownerLogin: z.string().min(1),
   name: z.string().min(1),
   fullName: z.string().min(3),
-  url: z.string().url(),
+  url: httpUrlSchema,
   description: z.string().optional().nullable(),
   cohortIds: z.array(z.string()).optional(),
 });
@@ -266,8 +278,9 @@ export const EventCreateSchema = z.object({
   startsAt: z.string(),
   endsAt: z.string(),
   timezone: z.string().min(1).max(100).optional(),
-  meetingUrl: z.string().url().optional().nullable().or(z.literal("")),
+  meetingUrl: httpUrlSchema.optional().nullable().or(z.literal("")),
   location: z.string().optional(),
+  targetMenteeId: z.string().optional().nullable(),
 });
 
 export const AttendanceRecordSchema = z.object({

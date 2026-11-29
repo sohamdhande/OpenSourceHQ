@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/server/auth/session";
 import { createSelfTrackedTask, createTask } from "@/features/tasks/tasks-service";
+import { resolvePrStatusMap } from "@/features/tasks/task-pr-sync";
 import { SelfTrackedTaskCreateSchema, TaskCreateSchema } from "@/lib/schemas";
 import { canUseSelfTracking } from "@/server/authorization/policies";
 import { TaskAssignmentStatus } from "@prisma/client";
@@ -125,7 +126,23 @@ export async function GET(req: NextRequest) {
     take: 50,
   });
 
-  return NextResponse.json({ tasks });
+  const candidateUrls = tasks.flatMap((t) =>
+    t.assignments.flatMap((a) => a.submissions.map((s) => s.evidenceUrl))
+  );
+  const prStatusMap = await resolvePrStatusMap(organizationId, candidateUrls);
+
+  const enrichedTasks = tasks.map((t) => ({
+    ...t,
+    assignments: t.assignments.map((a) => ({
+      ...a,
+      submissions: a.submissions.map((s) => ({
+        ...s,
+        prStatus: (s.evidenceUrl && prStatusMap[s.evidenceUrl]) || null,
+      })),
+    })),
+  }));
+
+  return NextResponse.json({ tasks: enrichedTasks });
 }
 
 export async function POST(req: NextRequest) {

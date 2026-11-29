@@ -6,10 +6,20 @@ import { LoginSchema } from "@/lib/schemas";
 
 const LOGIN_WINDOW_MS = 5 * 60 * 1000;
 const MAX_LOGIN_ATTEMPTS = 15;
+const MAX_RATE_LIMIT_ENTRIES = 5000;
 const loginAttempts = new Map<string, { count: number; resetAt: number }>();
 
 function checkLoginRateLimit(key: string): { allowed: boolean; retryAfterSec?: number } {
   const now = Date.now();
+  if (loginAttempts.size > MAX_RATE_LIMIT_ENTRIES) {
+    for (const [k, v] of loginAttempts) {
+      if (v.resetAt <= now) loginAttempts.delete(k);
+    }
+    if (loginAttempts.size > MAX_RATE_LIMIT_ENTRIES) {
+      const oldestKey = loginAttempts.keys().next().value;
+      if (oldestKey) loginAttempts.delete(oldestKey);
+    }
+  }
   const entry = loginAttempts.get(key);
   if (!entry || entry.resetAt <= now) {
     loginAttempts.set(key, { count: 1, resetAt: now + LOGIN_WINDOW_MS });

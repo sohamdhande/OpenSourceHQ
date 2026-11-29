@@ -21,11 +21,19 @@ export default async function AdminAuditPage({ params }: { params: { orgSlug: st
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-bold tracking-tight">Security Audit Logs</h1>
-        <p className="text-xs text-muted-foreground mt-0.5">
-          Append-only verifiable audit trail for sensitive administrative, membership, and review actions.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold tracking-tight">Security Audit Logs</h1>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Append-only verifiable audit trail for sensitive administrative, membership, and review actions.
+          </p>
+        </div>
+        <a
+          href={`/api/orgs/${org.id}/exports?type=audit-logs`}
+          className="inline-flex items-center rounded-md border border-border bg-secondary px-3 py-1.5 text-xs font-medium hover:bg-secondary/80"
+        >
+          Export Audit CSV
+        </a>
       </div>
 
       <Card>

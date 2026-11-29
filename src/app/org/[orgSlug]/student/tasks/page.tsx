@@ -188,14 +188,30 @@ export default function StudentTasksPage({ params }: { params: { orgSlug: string
                       <span className="font-semibold text-foreground">Latest Submission:</span>
                       <p className="text-muted-foreground">{assignment.submissions[0].notes}</p>
                       {assignment.submissions[0].evidenceUrl && (
-                        <a
-                          href={assignment.submissions[0].evidenceUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-primary hover:underline font-mono text-[11px] block mt-1"
-                        >
-                          Evidence: {assignment.submissions[0].evidenceUrl}
-                        </a>
+                        <div className="flex flex-wrap items-center gap-2 mt-1">
+                          <a
+                            href={assignment.submissions[0].evidenceUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-primary hover:underline font-mono text-[11px]"
+                          >
+                            Evidence: {assignment.submissions[0].evidenceUrl}
+                          </a>
+                          {assignment.submissions[0].prStatus && (
+                            <Badge
+                              variant={
+                                assignment.submissions[0].prStatus === "MERGED"
+                                  ? "success"
+                                  : assignment.submissions[0].prStatus === "CLOSED"
+                                  ? "destructive"
+                                  : "secondary"
+                              }
+                              className="text-[9px]"
+                            >
+                              PR {assignment.submissions[0].prStatus}
+                            </Badge>
+                          )}
+                        </div>
                       )}
                     </div>
                   )}

@@ -5,6 +5,7 @@ import { getSession } from "@/server/auth/session";
 import { formatDate } from "@/lib/date";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { LinkifiedText } from "@/components/ui/linkified-text";
 import { FileText, Plus, ExternalLink } from "lucide-react";
 
 export default async function SelfReportsHistoryPage({ params }: { params: { orgSlug: string } }) {
@@ -76,13 +77,17 @@ export default async function SelfReportsHistoryPage({ params }: { params: { org
                   <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-400 block mb-1">
                     Work Completed
                   </span>
-                  <p className="text-zinc-200 whitespace-pre-wrap leading-relaxed">{report.workDone}</p>
+                  <p className="text-zinc-200 whitespace-pre-wrap leading-relaxed">
+                    <LinkifiedText text={report.workDone} />
+                  </p>
                 </div>
                 <div>
                   <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-400 block mb-1">
                     Key Learnings
                   </span>
-                  <p className="text-zinc-200 whitespace-pre-wrap leading-relaxed">{report.learning}</p>
+                  <p className="text-zinc-200 whitespace-pre-wrap leading-relaxed">
+                    <LinkifiedText text={report.learning} />
+                  </p>
                 </div>
               </div>
 
@@ -91,7 +96,9 @@ export default async function SelfReportsHistoryPage({ params }: { params: { org
                   <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-400 block mb-1">
                     Next Steps
                   </span>
-                  <p className="text-zinc-300 whitespace-pre-wrap">{report.nextSteps}</p>
+                  <p className="text-zinc-300 whitespace-pre-wrap">
+                    <LinkifiedText text={report.nextSteps} />
+                  </p>
                 </div>
               )}
 

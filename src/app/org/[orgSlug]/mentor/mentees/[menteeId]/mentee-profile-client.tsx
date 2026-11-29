@@ -1,10 +1,12 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import { useRouter } from "next/navigation";
 import { formatDate, formatDateTime } from "@/lib/date";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { LinkifiedText } from "@/components/ui/linkified-text";
 import { Input, Textarea } from "@/components/ui/input";
 import { ActivityTimeline } from "@/components/ui/activity-timeline";
 import { MemberRepositoriesClient } from "@/components/repositories/member-repositories-client";
@@ -94,8 +96,58 @@ export function MenteeProfileClient({
   currentUserId,
   githubStats,
 }: MenteeProfileClientProps) {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState(initialTab);
   const [copiedEmail, setCopiedEmail] = useState(false);
+
+  // Assign Individual Task Modal State
+  const [showAssignTaskModal, setShowAssignTaskModal] = useState(false);
+  const [taskTitle, setTaskTitle] = useState("");
+  const [taskDescription, setTaskDescription] = useState("");
+  const [taskCategory, setTaskCategory] = useState("Feature");
+  const [taskPriority, setTaskPriority] = useState<"LOW" | "NORMAL" | "HIGH" | "URGENT">("NORMAL");
+  const [taskCohortId, setTaskCohortId] = useState<string>(
+    mentee.cohortEnrollments?.[0]?.cohortId || ""
+  );
+  const [taskDueAt, setTaskDueAt] = useState("");
+  const [assigningTask, setAssigningTask] = useState(false);
+  const [assignTaskError, setAssignTaskError] = useState<string | null>(null);
+
+  const handleAssignIndividualTask = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!taskTitle.trim() || !taskDescription.trim()) return;
+    setAssigningTask(true);
+    setAssignTaskError(null);
+    try {
+      const res = await fetch("/api/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          organizationId: orgId,
+          cohortId: taskCohortId || undefined,
+          title: taskTitle.trim(),
+          description: taskDescription.trim(),
+          category: taskCategory,
+          priority: taskPriority,
+          dueAt: taskDueAt ? new Date(taskDueAt).toISOString() : undefined,
+          assigneeIds: [mentee.id],
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error?.message || "Failed to assign task");
+      }
+      setShowAssignTaskModal(false);
+      setTaskTitle("");
+      setTaskDescription("");
+      setTaskDueAt("");
+      router.refresh();
+    } catch (err: unknown) {
+      setAssignTaskError(err instanceof Error ? err.message : "Failed to assign task");
+    } finally {
+      setAssigningTask(false);
+    }
+  };
 
   // Structured Feedback Form State
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
@@ -788,7 +840,7 @@ export function MenteeProfileClient({
                           Work Accomplished
                         </span>
                         <p className="text-foreground leading-relaxed whitespace-pre-line font-sans">
-                          {r.workDone}
+                          <LinkifiedText text={r.workDone} />
                         </p>
                       </div>
 
@@ -798,7 +850,7 @@ export function MenteeProfileClient({
                             Key Technical Learnings
                           </span>
                           <p className="text-foreground leading-relaxed whitespace-pre-line font-sans">
-                            {r.learning}
+                            <LinkifiedText text={r.learning} />
                           </p>
                         </div>
                       )}
@@ -808,7 +860,9 @@ export function MenteeProfileClient({
                           <strong className="font-mono text-xs uppercase text-red-700 dark:text-red-400 flex items-center gap-1.5 mb-0.5">
                             <AlertCircle className="w-3.5 h-3.5" /> Blockers / Technical Hurdles:
                           </strong>
-                          <p className="text-red-900 dark:text-red-200 text-xs mt-0.5">{r.blockers}</p>
+                          <p className="text-red-900 dark:text-red-200 text-xs mt-0.5">
+                            <LinkifiedText text={r.blockers} />
+                          </p>
                         </div>
                       )}
 
@@ -963,10 +1017,131 @@ export function MenteeProfileClient({
               <CheckSquare className="w-4 h-4 text-primary" />
               <span>Assigned Engineering Tasks ({mentee.assignedTasks?.length || 0})</span>
             </div>
-            <div className="font-mono text-xs text-muted-foreground">
-              {metrics.completedTasks} completed
+            <div className="flex items-center gap-3">
+              <span className="font-mono text-xs text-muted-foreground">
+                {metrics.completedTasks} completed
+              </span>
+              <Button
+                size="sm"
+                onClick={() => {
+                  setAssignTaskError(null);
+                  setShowAssignTaskModal(true);
+                }}
+                className="h-7 text-xs gap-1"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Assign Task
+              </Button>
             </div>
           </div>
+
+          {showAssignTaskModal && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+              <Card className="w-full max-w-lg shadow-xl">
+                <CardHeader className="pb-3 border-b border-border flex flex-row items-center justify-between">
+                  <CardTitle className="text-sm font-semibold">
+                    Assign Individual Task — {mentee.name}
+                  </CardTitle>
+                  <button
+                    type="button"
+                    onClick={() => setShowAssignTaskModal(false)}
+                    className="text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </CardHeader>
+                <CardContent className="p-4">
+                  <form onSubmit={handleAssignIndividualTask} className="space-y-3 text-xs">
+                    {assignTaskError && (
+                      <div className="p-2.5 rounded border border-destructive/30 bg-destructive/10 text-destructive">
+                        {assignTaskError}
+                      </div>
+                    )}
+                    <Input
+                      label="Task Title"
+                      placeholder="e.g. Fix pagination edge case on reports"
+                      value={taskTitle}
+                      onChange={(e) => setTaskTitle(e.target.value)}
+                      required
+                    />
+                    <Textarea
+                      label="Description & Acceptance Criteria"
+                      placeholder="Describe the deliverable, expected PR, or acceptance criteria..."
+                      value={taskDescription}
+                      onChange={(e) => setTaskDescription(e.target.value)}
+                      required
+                      rows={4}
+                    />
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="font-medium text-foreground block mb-1">Priority</label>
+                        <select
+                          className="w-full bg-background border border-input rounded px-3 py-2 text-xs"
+                          value={taskPriority}
+                          onChange={(e) => setTaskPriority(e.target.value as any)}
+                        >
+                          <option value="LOW">Low</option>
+                          <option value="NORMAL">Normal</option>
+                          <option value="HIGH">High</option>
+                          <option value="URGENT">Urgent</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="font-medium text-foreground block mb-1">Category</label>
+                        <select
+                          className="w-full bg-background border border-input rounded px-3 py-2 text-xs"
+                          value={taskCategory}
+                          onChange={(e) => setTaskCategory(e.target.value)}
+                        >
+                          <option value="Feature">Feature</option>
+                          <option value="Bug">Bug</option>
+                          <option value="Documentation">Documentation</option>
+                          <option value="Refactor">Refactor</option>
+                          <option value="Testing">Testing</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="font-medium text-foreground block mb-1">Cohort</label>
+                        <select
+                          className="w-full bg-background border border-input rounded px-3 py-2 text-xs"
+                          value={taskCohortId}
+                          onChange={(e) => setTaskCohortId(e.target.value)}
+                        >
+                          <option value="">Org-wide (No specific cohort)</option>
+                          {(mentee.cohortEnrollments || []).map((enr: any) => (
+                            <option key={enr.cohortId} value={enr.cohortId}>
+                              {enr.cohort?.name || enr.cohortId}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <Input
+                        type="date"
+                        label="Due Date (Optional)"
+                        value={taskDueAt}
+                        onChange={(e) => setTaskDueAt(e.target.value)}
+                      />
+                    </div>
+                    <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setShowAssignTaskModal(false)}
+                      >
+                        Cancel
+                      </Button>
+                      <Button type="submit" size="sm" loading={assigningTask}>
+                        Assign to {mentee.name}
+                      </Button>
+                    </div>
+                  </form>
+                </CardContent>
+              </Card>
+            </div>
+          )}
 
           {mentee.assignedTasks?.length === 0 ? (
             <div className="rounded-md border border-border bg-card py-16 text-center text-xs text-muted-foreground shadow-xs">

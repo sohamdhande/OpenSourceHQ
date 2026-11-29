@@ -1,4 +1,6 @@
 import { formatDate } from "@/lib/date";
+import { notifyCohortMentorsOfDailyReport } from "@/lib/email/report-mailer";
+import { notifyMenteeOfReportReviewEmail } from "@/lib/email/evaluation-mailer";
 import prisma from "@/lib/db";
 import { ReportStatus, ReportVisibility, ReportReviewDecision } from "@prisma/client";
 import { logAudit } from "@/lib/audit";
@@ -226,6 +228,24 @@ export async function submitDailyReport(user: SessionUser, input: CreateReportIn
     targetId: report.id,
     metadata: { cohortId: input.cohortId, reportDate: parsedDate.toISOString(), status: report.status },
   });
+
+  if (nextStatus === ReportStatus.SUBMITTED || nextStatus === ReportStatus.RESUBMITTED) {
+    notifyCohortMentorsOfDailyReport({
+      organizationId: input.organizationId,
+      cohortId: input.cohortId,
+      reportId: report.id,
+      menteeName: user.name,
+      menteeEmail: user.email,
+      reportDate: parsedDate,
+      status: nextStatus,
+      workDone: report.workDone,
+      learning: report.learning,
+      blockers: report.blockers,
+      nextSteps: report.nextSteps,
+      hoursSpent: report.hoursSpent,
+    }).catch((err) => console.error("Failed to notify cohort mentors of daily report:", err));
+  }
+
   return report;
 }
 
@@ -252,6 +272,9 @@ export async function reviewDailyReport(
     if (guarded.count !== 1) throw new Error("The report status changed. Refresh and try again.");
     const review = await tx.reportReview.create({
       data: { reportId, reviewerId: user.id, status: decision, comment: comment.trim() },
+      include: {
+        reviewer: { select: { id: true, name: true, email: true } },
+      },
     });
     const report = await tx.dailyReport.findUniqueOrThrow({
       where: { id: reportId },
@@ -279,6 +302,16 @@ export async function reviewDailyReport(
     targetId: reportId,
     metadata: { decision, status: newStatus },
   });
+
+  notifyMenteeOfReportReviewEmail({
+    organizationId: result.report.organizationId,
+    menteeId: result.report.menteeId,
+    reviewerName: user.name,
+    reportDate: result.report.reportDate,
+    decision,
+    comment: comment.trim(),
+  }).catch((err) => console.error("Failed to send report review email:", err));
+
   return result;
 }
 

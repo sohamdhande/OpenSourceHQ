@@ -8,6 +8,7 @@ import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { InlineMenteeNameEditor } from "@/components/mentees/inline-mentee-name-editor";
 import {
   Check,
   ChevronDown,
@@ -536,7 +537,12 @@ export function AdminMembersClient({
                       <tr key={m.id} className="hover:bg-muted/20 transition-colors">
                         {/* User Info */}
                         <td className="py-3 px-4 font-sans">
-                          <div className="font-semibold text-foreground text-xs">{m.user.name}</div>
+                          <InlineMenteeNameEditor
+                            orgId={orgId}
+                            menteeId={m.user.id}
+                            initialName={m.user.name}
+                            className="font-semibold text-foreground text-xs"
+                          />
                           <div className="text-[11px] text-muted-foreground font-mono mt-0.5">
                             {m.user.email}
                           </div>

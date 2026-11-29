@@ -4,6 +4,7 @@ import React, { useState, useMemo } from "react";
 import { Card, CardHeader, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { LinkifiedText } from "@/components/ui/linkified-text";
 import { formatDate } from "@/lib/date";
 import {
   Search,
@@ -124,12 +125,12 @@ export function AdminReportsClient({
       });
       if (res.ok) {
         const data = await res.json();
-        const newRev: ReportReviewItem = data.review || {
-          id: `temp-${Date.now()}`,
-          status: decision,
-          comment: reviewComment.trim(),
-          createdAt: new Date().toISOString(),
-          reviewer: { id: "me", name: "Reviewer", email: "" },
+        const newRev: ReportReviewItem = {
+          id: data.review?.id || `temp-${Date.now()}`,
+          status: data.review?.status || decision,
+          comment: data.review?.comment || reviewComment.trim(),
+          createdAt: data.review?.createdAt || new Date().toISOString(),
+          reviewer: data.review?.reviewer || { id: "me", name: "Reviewer", email: "" },
         };
         setReports((prev) =>
           prev.map((r) => {
@@ -715,7 +716,7 @@ export function AdminReportsClient({
                         <span>Work Accomplished</span>
                       </div>
                       <p className="text-foreground/90 leading-relaxed whitespace-pre-line">
-                        {report.workDone}
+                        <LinkifiedText text={report.workDone} />
                       </p>
                     </div>
 
@@ -726,7 +727,7 @@ export function AdminReportsClient({
                         <span>Key Insights & Learnings</span>
                       </div>
                       <p className="text-foreground/90 leading-relaxed whitespace-pre-line">
-                        {report.learning}
+                        <LinkifiedText text={report.learning} />
                       </p>
                     </div>
                   </div>
@@ -739,7 +740,7 @@ export function AdminReportsClient({
                         <span>Planned Next Steps</span>
                       </div>
                       <p className="text-foreground/90 leading-relaxed whitespace-pre-line">
-                        {report.nextSteps}
+                        <LinkifiedText text={report.nextSteps} />
                       </p>
                     </div>
                   )}
@@ -752,7 +753,7 @@ export function AdminReportsClient({
                         <span>Blocker / Assistance Requested</span>
                       </div>
                       <p className="mt-1 text-red-700 dark:text-red-200 leading-relaxed">
-                        {report.blockers}
+                        <LinkifiedText text={report.blockers || ""} />
                       </p>
                     </div>
                   )}
@@ -805,7 +806,7 @@ export function AdminReportsClient({
                           <div className="flex items-center justify-between flex-wrap gap-2">
                             <div className="flex items-center gap-2">
                               <span className="font-semibold text-foreground">
-                                {rev.reviewer.name}
+                                {rev.reviewer?.name || "Reviewer"}
                               </span>
                               <span className="text-[10px] text-muted-foreground font-mono">
                                 {formatDate(rev.createdAt)}
@@ -1105,7 +1106,7 @@ export function AdminReportsClient({
                   Work Accomplished:
                 </span>
                 <p className="p-3 bg-muted/25 rounded border border-border/70 text-foreground whitespace-pre-line leading-relaxed">
-                  {selectedReport.workDone}
+                  <LinkifiedText text={selectedReport.workDone} />
                 </p>
               </div>
 
@@ -1114,7 +1115,7 @@ export function AdminReportsClient({
                   Key Learnings:
                 </span>
                 <p className="p-3 bg-muted/25 rounded border border-border/70 text-foreground whitespace-pre-line leading-relaxed">
-                  {selectedReport.learning}
+                  <LinkifiedText text={selectedReport.learning} />
                 </p>
               </div>
 
@@ -1124,7 +1125,7 @@ export function AdminReportsClient({
                     Next Steps:
                   </span>
                   <p className="p-3 bg-muted/25 rounded border border-border/70 text-foreground whitespace-pre-line leading-relaxed">
-                    {selectedReport.nextSteps}
+                    <LinkifiedText text={selectedReport.nextSteps} />
                   </p>
                 </div>
               )}
@@ -1135,7 +1136,7 @@ export function AdminReportsClient({
                     Blocker / Assistance Requested:
                   </span>
                   <p className="text-red-700 dark:text-red-200 mt-1 leading-relaxed">
-                    {selectedReport.blockers}
+                    <LinkifiedText text={selectedReport.blockers} />
                   </p>
                 </div>
               )}
@@ -1151,7 +1152,7 @@ export function AdminReportsClient({
                       className="p-3 bg-muted/30 rounded border border-border/70 space-y-1"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="font-semibold text-foreground">{rev.reviewer.name}</span>
+                        <span className="font-semibold text-foreground">{rev.reviewer?.name || "Reviewer"}</span>
                         <span className="text-[10px] text-muted-foreground font-mono">
                           {formatDate(rev.createdAt)}
                         </span>

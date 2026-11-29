@@ -12,6 +12,7 @@ interface Mentee {
   id: string;
   name: string;
   email: string;
+  cohortIds?: string[];
 }
 
 interface Cohort {
@@ -87,6 +88,11 @@ export function MentorTasksManager({
   const [dueAt, setDueAt] = useState<string>("");
   const [selectedMentees, setSelectedMentees] = useState<string[]>([]);
   const [submittingTask, setSubmittingTask] = useState(false);
+  const [createTaskError, setCreateTaskError] = useState<string | null>(null);
+
+  const eligibleMentees = cohortId
+    ? mentees.filter((m) => !m.cohortIds || m.cohortIds.includes(cohortId))
+    : mentees;
 
   // Form states for evaluating submission
   const [evalDecision, setEvalDecision] = useState<"ACCEPTED" | "CHANGES_REQUESTED">("ACCEPTED");
@@ -101,7 +107,12 @@ export function MentorTasksManager({
     if (!title.trim() || !description.trim()) return;
 
     setSubmittingTask(true);
+    setCreateTaskError(null);
     try {
+      const targetIds =
+        selectedMentees.length > 0
+          ? selectedMentees
+          : eligibleMentees.map((m) => m.id);
       const res = await fetch("/api/tasks", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -114,7 +125,7 @@ export function MentorTasksManager({
           category,
           priority,
           dueAt: dueAt ? new Date(dueAt).toISOString() : undefined,
-          assigneeIds: selectedMentees.length > 0 ? selectedMentees : mentees.map((m) => m.id),
+          assigneeIds: targetIds,
         }),
       });
 
@@ -128,9 +139,13 @@ export function MentorTasksManager({
         const fetchRes = await fetch(`/api/tasks?organizationId=${orgId}`);
         const data = await fetchRes.json();
         if (data.tasks) setTasks(data.tasks);
+      } else {
+        const errData = await res.json().catch(() => null);
+        setCreateTaskError(errData?.error?.message || "Failed to create task");
       }
     } catch (err) {
       console.error(err);
+      setCreateTaskError("Network error while creating task");
     } finally {
       setSubmittingTask(false);
     }
@@ -245,7 +260,7 @@ export function MentorTasksManager({
                   {task.repository && (
                     <span>Repo: <code className="text-primary font-mono">{task.repository.fullName}</code></span>
                   )}
-                  <span>Created by: {task.creator.name}</span>
+                  <span>Created by: {task.creator?.name || "Mentor"}</span>
                 </div>
               </CardHeader>
               <CardContent className="space-y-3 text-xs border-t border-border pt-3">
@@ -283,14 +298,30 @@ export function MentorTasksManager({
                             <div className="text-[11px] text-muted-foreground pl-2 border-l-2 border-primary/30">
                               <span className="font-medium text-foreground">Latest Submission:</span> {latestSubmission.notes}
                               {latestSubmission.evidenceUrl && (
-                                <a
-                                  href={latestSubmission.evidenceUrl}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="ml-2 text-primary hover:underline font-mono inline-flex items-center gap-0.5"
-                                >
-                                  PR Link <ExternalLink className="w-3 h-3" />
-                                </a>
+                                <>
+                                  <a
+                                    href={latestSubmission.evidenceUrl}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="ml-2 text-primary hover:underline font-mono inline-flex items-center gap-0.5"
+                                  >
+                                    PR Link <ExternalLink className="w-3 h-3" />
+                                  </a>
+                                  {(latestSubmission as { prStatus?: string | null }).prStatus && (
+                                    <Badge
+                                      variant={
+                                        (latestSubmission as { prStatus?: string }).prStatus === "MERGED"
+                                          ? "success"
+                                          : (latestSubmission as { prStatus?: string }).prStatus === "CLOSED"
+                                          ? "destructive"
+                                          : "secondary"
+                                      }
+                                      className="ml-2 text-[9px]"
+                                    >
+                                      PR {(latestSubmission as { prStatus?: string }).prStatus}
+                                    </Badge>
+                                  )}
+                                </>
                               )}
                             </div>
                           )}
@@ -428,6 +459,60 @@ export function MentorTasksManager({
                   value={dueAt}
                   onChange={(e) => setDueAt(e.target.value)}
                 />
+
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="font-medium text-foreground">
+                      Assign to Mentees ({selectedMentees.length > 0 ? `${selectedMentees.length} selected` : `All ${eligibleMentees.length}`})
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        className="text-[11px] text-primary hover:underline"
+                        onClick={() => setSelectedMentees(eligibleMentees.map((m) => m.id))}
+                      >
+                        Select all
+                      </button>
+                      <button
+                        type="button"
+                        className="text-[11px] text-muted-foreground hover:underline"
+                        onClick={() => setSelectedMentees([])}
+                      >
+                        Clear
+                      </button>
+                    </div>
+                  </div>
+                  <div className="max-h-32 overflow-y-auto rounded border border-input bg-background p-2 space-y-1.5">
+                    {eligibleMentees.length === 0 ? (
+                      <p className="text-[11px] text-muted-foreground">No active mentees in the selected cohort.</p>
+                    ) : (
+                      eligibleMentees.map((m) => {
+                        const checked = selectedMentees.includes(m.id);
+                        return (
+                          <label key={m.id} className="flex items-center gap-2 cursor-pointer text-[11px]">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(e) =>
+                                setSelectedMentees((prev) =>
+                                  e.target.checked ? [...prev, m.id] : prev.filter((id) => id !== m.id)
+                                )
+                              }
+                            />
+                            <span className="font-medium text-foreground">{m.name}</span>
+                            <span className="text-muted-foreground">({m.email})</span>
+                          </label>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+
+                {createTaskError && (
+                  <p className="text-[11px] text-destructive bg-destructive/10 border border-destructive/20 rounded p-2">
+                    {createTaskError}
+                  </p>
+                )}
 
                 <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
                   <Button
