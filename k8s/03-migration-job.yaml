@@ -17,14 +17,14 @@ spec:
         runAsGroup: 1001
       containers:
         - name: prisma-migrate
-          image: ghcr.io/sohamdhande/opensourcehq:6d8c3cb
+          image: ghcr.io/sohamdhande/opensourcehq:f58de38
           imagePullPolicy: IfNotPresent
           command:
             - sh
             - -c
             - |
               /app/prisma-cli/node_modules/.bin/prisma db push --schema=/app/prisma/schema.prisma --skip-generate && \
-              for m in 20261124210000_repository_membership_uniques 20261124220000_learning_path_scope_and_reviews 20261124230000_blocker_source_dedup 20261124240000_member_repository_primary; do
+              for m in 20261124210000_repository_membership_uniques 20261124220000_learning_path_scope_and_reviews 20261124230000_blocker_source_dedup 20261124240000_member_repository_primary 20261127234000_auth_tokens_templates_meeting_notes 20261129155000_user_session_revocation; do
                 /app/prisma-cli/node_modules/.bin/prisma migrate resolve --schema=/app/prisma/schema.prisma --applied "$m" || true
               done
           envFrom:
