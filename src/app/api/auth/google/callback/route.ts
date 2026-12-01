@@ -66,10 +66,12 @@ export async function GET(req: NextRequest) {
       return NextResponse.redirect(getAppRedirectUrl("/unauthorized"));
     }
 
-    const safeTarget =
-      statePayload.returnTo && statePayload.returnTo.startsWith(`/org/${org.slug}/`) && !statePayload.returnTo.startsWith("//")
-        ? statePayload.returnTo
-        : `/org/${org.slug}/student`;
+    const isAllowedReturnTo =
+      statePayload.returnTo &&
+      !statePayload.returnTo.startsWith("//") &&
+      (statePayload.returnTo === "/select-org" || statePayload.returnTo.startsWith(`/org/${org.slug}/`));
+    const safeTarget = isAllowedReturnTo ? statePayload.returnTo! : `/org/${org.slug}/student`;
+    const sep = safeTarget.includes("?") ? "&" : "?";
 
     try {
       const tokens = await exchangeGoogleCodeForTokens(code);
@@ -82,12 +84,12 @@ export async function GET(req: NextRequest) {
         scope: tokens.scope,
       });
 
-      return NextResponse.redirect(getAppRedirectUrl(`${safeTarget}?google=connected`));
+      return NextResponse.redirect(getAppRedirectUrl(`${safeTarget}${sep}google=connected`));
     } catch (exchangeErr) {
       const msg = exchangeErr instanceof Error ? exchangeErr.message : "Failed to connect Google Mail";
       console.error("Failed to complete user Google OAuth integration:", exchangeErr);
       return NextResponse.redirect(
-        getAppRedirectUrl(`${safeTarget}?google=error&message=${encodeURIComponent(msg)}`)
+        getAppRedirectUrl(`${safeTarget}${sep}google=error&message=${encodeURIComponent(msg)}`)
       );
     }
   }

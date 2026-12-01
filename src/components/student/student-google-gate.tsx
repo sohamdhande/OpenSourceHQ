@@ -1,4 +1,4 @@
-import { Mail, ShieldAlert, AlertTriangle, ArrowRight } from "lucide-react";
+import { Mail, ShieldAlert, AlertTriangle, ArrowRight, Github } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { SignOutButton } from "@/components/layout/sign-out-button";
 
@@ -8,6 +8,8 @@ interface StudentGoogleGateProps {
   userName: string;
   userEmail: string;
   configured: boolean;
+  githubConnected?: boolean;
+  githubConfigured?: boolean;
   status?: string;
   lastError?: string | null;
 }
@@ -18,10 +20,15 @@ export function StudentGoogleGate({
   userName,
   userEmail,
   configured,
+  githubConnected = true,
+  githubConfigured = false,
   status,
   lastError,
 }: StudentGoogleGateProps) {
-  const connectUrl = `/api/auth/google?mode=user&orgSlug=${encodeURIComponent(orgSlug)}&returnTo=${encodeURIComponent(`/org/${orgSlug}/student`)}`;
+  const studentHome = `/org/${orgSlug}/student`;
+  const connectGoogleUrl = `/api/auth/google?mode=user&orgSlug=${encodeURIComponent(orgSlug)}&returnTo=${encodeURIComponent(studentHome)}`;
+  const connectBothUrl = `/api/auth/github?action=link&redirectUrl=${encodeURIComponent(studentHome)}`;
+  const showCombined = configured && !githubConnected && githubConfigured;
   const isRevoked = status === "REVOKED" || status === "EXPIRED" || status === "ERROR";
 
   return (
@@ -79,9 +86,27 @@ export function StudentGoogleGate({
                   </p>
                 </div>
               </div>
+            ) : showCombined ? (
+              <div className="space-y-2">
+                <a
+                  href={connectBothUrl}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <Github className="h-4 w-4" />
+                  <span>Connect GitHub &amp; Google Mail</span>
+                  <ArrowRight className="h-4 w-4" />
+                </a>
+                <a
+                  href={connectGoogleUrl}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-border bg-secondary/40 px-4 py-2 text-xs font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <Mail className="h-3.5 w-3.5" />
+                  <span>Connect Google Mail only</span>
+                </a>
+              </div>
             ) : (
               <a
-                href={connectUrl}
+                href={connectGoogleUrl}
                 className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <Mail className="h-4 w-4" />

@@ -8,7 +8,27 @@ import {
   getAppRedirectUrl,
 } from "@/features/github/github-auth-service";
 import { createSessionCookie, SessionUser } from "@/server/auth/session";
+import { generateGoogleOAuthUrl } from "@/features/integrations/gmail-service";
+import { isUserGoogleConnected } from "@/features/integrations/user-gmail-service";
 import { PlatformRoleType } from "@prisma/client";
+
+async function getChainedGoogleUrlIfNeeded(params: {
+  userId: string;
+  orgId?: string;
+  isMentee: boolean;
+  returnTo: string;
+}): Promise<string | null> {
+  if (!params.isMentee || !params.orgId) return null;
+  if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET) return null;
+  if (await isUserGoogleConnected(params.userId)) return null;
+  const { url } = generateGoogleOAuthUrl({
+    orgId: params.orgId,
+    userId: params.userId,
+    purpose: "USER_GMAIL",
+    returnTo: params.returnTo,
+  });
+  return url;
+}
 
 function clearOAuthCookies(response: NextResponse) {
   response.cookies.delete("oshq_oauth_state");
@@ -72,7 +92,16 @@ export async function GET(req: NextRequest) {
 
     if (result.action === "linked") {
       const destination = statePayload.redirectUrl || `/org/${sessionUser.activeOrgSlug || "nstsdc"}/student/profile?success=github_linked`;
-      return clearOAuthCookies(NextResponse.redirect(getAppRedirectUrl(destination)));
+      const menteeMembership = user.memberships?.find((m: { role: string; organizationId: string }) => m.role === "MENTEE");
+      const chainedGoogleUrl = await getChainedGoogleUrlIfNeeded({
+        userId: user.id,
+        orgId: menteeMembership?.organizationId ?? sessionUser.activeOrgId,
+        isMentee: Boolean(menteeMembership),
+        returnTo: destination,
+      });
+      return clearOAuthCookies(
+        NextResponse.redirect(chainedGoogleUrl || getAppRedirectUrl(destination))
+      );
     }
 
     const targetPath = user.memberships && user.memberships.length > 1
@@ -86,7 +115,15 @@ export async function GET(req: NextRequest) {
       createdAt: Date.now(),
     });
 
-    const response = NextResponse.redirect(getAppRedirectUrl(targetPath));
+    const menteeMembership = user.memberships?.find((m: { role: string; organizationId: string }) => m.role === "MENTEE");
+    const chainedGoogleUrl = await getChainedGoogleUrlIfNeeded({
+      userId: user.id,
+      orgId: menteeMembership?.organizationId ?? sessionUser.activeOrgId,
+      isMentee: Boolean(menteeMembership),
+      returnTo: targetPath,
+    });
+
+    const response = NextResponse.redirect(chainedGoogleUrl || getAppRedirectUrl(targetPath));
     response.cookies.set(sessionCookie.name, sessionCookie.value, sessionCookie.options);
     return clearOAuthCookies(response);
   } catch (error: unknown) {
