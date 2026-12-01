@@ -30,6 +30,8 @@ export async function getOrganizationAnalytics(organizationId: string) {
         reportDate: true,
         createdAt: true,
       },
+      orderBy: { reportDate: "desc" },
+      take: 5000,
     }),
     prisma.taskAssignment.findMany({
       where: {
@@ -42,6 +44,8 @@ export async function getOrganizationAnalytics(organizationId: string) {
         status: true,
         task: { select: { cohortId: true } },
       },
+      orderBy: { assignedAt: "desc" },
+      take: 5000,
     }),
     prisma.blocker.findMany({
       where: { organizationId, isSelfTracked: false },
@@ -57,6 +61,7 @@ export async function getOrganizationAnalytics(organizationId: string) {
         cohort: { select: { id: true, name: true } },
       },
       orderBy: { createdAt: "desc" },
+      take: 2000,
     }),
     prisma.gitHubActivity.findMany({
       where: { organizationId },
@@ -68,6 +73,7 @@ export async function getOrganizationAnalytics(organizationId: string) {
         repository: { select: { id: true, name: true, fullName: true } },
       },
       orderBy: { occurredAt: "desc" },
+      take: 5000,
     }),
     prisma.cohort.findMany({
       where: { organizationId, status: "ACTIVE" },

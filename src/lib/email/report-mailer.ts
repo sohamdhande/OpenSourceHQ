@@ -1,12 +1,13 @@
 import prisma from "@/lib/db";
-import { sendGmailMessage } from "@/features/integrations/gmail-service";
+import { sendEmailAsUser } from "@/features/integrations/user-gmail-service";
 import { formatDate } from "@/lib/date";
-import { escapeHtml, isOrgGmailConnected, renderEmailCard } from "./evaluation-mailer";
+import { escapeHtml, renderEmailCard } from "./evaluation-mailer";
 
 export async function notifyCohortMentorsOfDailyReport(params: {
   organizationId: string;
   cohortId: string;
   reportId: string;
+  menteeId: string;
   menteeName: string;
   menteeEmail: string;
   reportDate: Date;
@@ -56,13 +57,6 @@ export async function notifyCohortMentorsOfDailyReport(params: {
   const emailRecipients = cohortMentors.filter((cm) => cm.mentor.notificationPref?.emailOnReportReview !== false);
   if (emailRecipients.length === 0) return;
 
-  if (!isOrgGmailConnected(org.settings)) {
-    if (process.env.NODE_ENV !== "production") {
-      console.log(`[Report Mailer (Simulated)] ${params.menteeName} ${actionLabel} (${dateLabel}) -> ${emailRecipients.map((m) => m.mentor.email).join(", ")}`);
-    }
-    return;
-  }
-
   const bodyHtml = [
     `<p style="margin: 0 0 10px 0;"><strong>Work Completed:</strong><br/>${escapeHtml(params.workDone).replace(/\n/g, "<br/>")}</p>`,
     `<p style="margin: 0 0 10px 0;"><strong>What I Learned:</strong><br/>${escapeHtml(params.learning).replace(/\n/g, "<br/>")}</p>`,
@@ -80,8 +74,8 @@ export async function notifyCohortMentorsOfDailyReport(params: {
 
   await Promise.allSettled(
     emailRecipients.map((cm) =>
-      sendGmailMessage({
-        orgId: params.organizationId,
+      sendEmailAsUser({
+        userId: params.menteeId,
         to: cm.mentor.email,
         subject: `[${org.name}] ${params.menteeName} ${actionLabel} daily report (${dateLabel})`,
         html,

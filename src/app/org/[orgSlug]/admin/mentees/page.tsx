@@ -13,6 +13,7 @@ export default async function AdminMenteesPage({ params }: { params: { orgSlug: 
       id: true, name: true, email: true, status: true,
       cohortEnrollments: { where: { status: "ACTIVE", cohort: { organizationId: org.id } }, include: { cohort: { select: { id: true, name: true } } } },
       githubAccounts: { where: { connectionStatus: "CONNECTED" }, select: { username: true, profileUrl: true }, take: 1 },
+      googleAccount: { select: { email: true, status: true } },
     } } },
     orderBy: { createdAt: "desc" },
   });
@@ -37,6 +38,7 @@ export default async function AdminMenteesPage({ params }: { params: { orgSlug: 
                 <tr>
                   <th className="py-2.5 font-semibold">Mentee</th>
                   <th className="py-2.5 font-semibold">Cohort</th>
+                  <th className="py-2.5 font-semibold">Google Mail</th>
                   <th className="py-2.5 font-semibold">GitHub</th>
                   <th className="py-2.5 font-semibold">Status</th>
                   <th className="py-2.5 font-semibold text-right">Profile</th>
@@ -59,6 +61,20 @@ export default async function AdminMenteesPage({ params }: { params: { orgSlug: 
                             </Badge>
                           ))}
                         </div>
+                      </td>
+                      <td className="py-3">
+                        {m.user.googleAccount?.status === "CONNECTED" ? (
+                          <div className="space-y-0.5">
+                            <Badge variant="success">Connected</Badge>
+                            <span className="block text-[10px] text-muted-foreground font-mono">
+                              {m.user.googleAccount.email}
+                            </span>
+                          </div>
+                        ) : m.user.googleAccount ? (
+                          <Badge variant="destructive">{m.user.googleAccount.status}</Badge>
+                        ) : (
+                          <Badge variant="warning">Not Connected</Badge>
+                        )}
                       </td>
                       <td className="py-3">
                         {gh ? (

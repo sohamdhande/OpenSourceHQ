@@ -6,6 +6,7 @@ import { ReportStatus, ReportVisibility, ReportReviewDecision } from "@prisma/cl
 import { logAudit } from "@/lib/audit";
 import { canReviewReport, canUseSelfTracking, canViewReport } from "@/server/authorization/policies";
 import { SessionUser } from "@/server/auth/session";
+import { requireUserGoogleConnected } from "@/features/integrations/user-gmail-service";
 
 export interface CreateReportInput {
   organizationId: string;
@@ -150,6 +151,9 @@ export async function submitDailyReport(user: SessionUser, input: CreateReportIn
   if (!([ReportStatus.DRAFT, ReportStatus.SUBMITTED, ReportStatus.RESUBMITTED] as ReportStatus[]).includes(requestedStatus)) {
     throw new Error("Mentees may only save drafts, submit reports, or resubmit reports after requested changes.");
   }
+  if (requestedStatus !== ReportStatus.DRAFT) {
+    await requireUserGoogleConnected(user.id);
+  }
   if (requestedStatus === ReportStatus.RESUBMITTED && (input.revisionNotes?.trim().length ?? 0) < 5) {
     throw new Error("Add at least five characters explaining the revisions before resubmitting.");
   }
@@ -234,6 +238,7 @@ export async function submitDailyReport(user: SessionUser, input: CreateReportIn
       organizationId: input.organizationId,
       cohortId: input.cohortId,
       reportId: report.id,
+      menteeId: user.id,
       menteeName: user.name,
       menteeEmail: user.email,
       reportDate: parsedDate,

@@ -45,6 +45,7 @@ interface Member {
     email: string;
     status: string;
     githubAccounts: Array<{ username: string; profileUrl: string }>;
+    googleAccount?: { email: string; status: string } | null;
   };
 }
 
@@ -130,6 +131,7 @@ export function AdminMembersClient({
   // Search & Role filtering
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState<string>("ALL");
+  const [googleFilter, setGoogleFilter] = useState<"ALL" | "CONNECTED" | "NOT_CONNECTED">("ALL");
   const [activeDropdownId, setActiveDropdownId] = useState<string | null>(null);
   const [dropdownCoords, setDropdownCoords] = useState<{
     top?: number;
@@ -225,6 +227,9 @@ export function AdminMembersClient({
       mentors: members.filter((m) => m.role === "MENTOR").length,
       mentees: members.filter((m) => m.role === "MENTEE").length,
       active: members.filter((m) => m.status === "ACTIVE").length,
+      googleMissing: members.filter(
+        (m) => (m.role === "MENTOR" || m.role === "MENTEE") && m.user.googleAccount?.status !== "CONNECTED"
+      ).length,
     };
   }, [members]);
 
@@ -232,18 +237,23 @@ export function AdminMembersClient({
   const filteredMembers = useMemo(() => {
     return members.filter((m) => {
       if (roleFilter !== "ALL" && m.role !== roleFilter) return false;
+      const isGoogleConnected = m.user.googleAccount?.status === "CONNECTED";
+      if (googleFilter === "CONNECTED" && !isGoogleConnected) return false;
+      if (googleFilter === "NOT_CONNECTED" && isGoogleConnected) return false;
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         const gh = m.user.githubAccounts?.[0]?.username?.toLowerCase() || "";
+        const gmail = m.user.googleAccount?.email?.toLowerCase() || "";
         return (
           m.user.name.toLowerCase().includes(q) ||
           m.user.email.toLowerCase().includes(q) ||
-          gh.includes(q)
+          gh.includes(q) ||
+          gmail.includes(q)
         );
       }
       return true;
     });
-  }, [members, roleFilter, searchQuery]);
+  }, [members, roleFilter, googleFilter, searchQuery]);
 
   const handleInviteSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -473,6 +483,34 @@ export function AdminMembersClient({
             )}
           </div>
         </div>
+
+        {/* Google Mail Connection Filter */}
+        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-border/60">
+          <span className="text-[11px] font-mono text-muted-foreground flex items-center gap-1 mr-1">
+            <Mail className="w-3 h-3" />
+            Google Mail:
+          </span>
+          {(
+            [
+              { id: "ALL", label: "All" },
+              { id: "CONNECTED", label: "Connected" },
+              { id: "NOT_CONNECTED", label: `Not Connected (${counts.googleMissing} mentor/mentee)` },
+            ] as const
+          ).map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => setGoogleFilter(opt.id)}
+              className={`px-2 py-0.5 rounded text-[11px] font-mono transition-colors ${
+                googleFilter === opt.id
+                  ? "bg-secondary text-foreground font-semibold border border-border"
+                  : "text-muted-foreground hover:text-foreground hover:bg-muted/40"
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
       </section>
 
       {/* Member Directory Workstation Table */}
@@ -499,6 +537,7 @@ export function AdminMembersClient({
                   <th className="py-2.5 px-4 font-semibold">User</th>
                   <th className="py-2.5 px-4 font-semibold">Role Tier</th>
                   <th className="py-2.5 px-4 font-semibold">Status</th>
+                  <th className="py-2.5 px-4 font-semibold">Google Mail</th>
                   <th className="py-2.5 px-4 font-semibold">GitHub Identity</th>
                   <th className="py-2.5 px-4 font-semibold">Joined Date</th>
                   <th className="py-2.5 px-4 font-semibold text-right">Actions</th>
@@ -507,7 +546,7 @@ export function AdminMembersClient({
               <tbody className="divide-y divide-border/40 font-mono">
                 {filteredMembers.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-12 text-center text-muted-foreground">
+                    <td colSpan={7} className="py-12 text-center text-muted-foreground">
                       <div className="flex flex-col items-center justify-center gap-1.5">
                         <Users className="w-6 h-6 text-muted-foreground/40" />
                         <p className="text-xs">No members found matching &ldquo;{searchQuery}&rdquo;</p>
@@ -582,6 +621,28 @@ export function AdminMembersClient({
                           >
                             {m.status === "ACTIVE" ? "Active" : "Suspended"}
                           </Badge>
+                        </td>
+
+                        {/* Google Mail */}
+                        <td className="py-3 px-4">
+                          {m.user.googleAccount?.status === "CONNECTED" ? (
+                            <div className="space-y-0.5">
+                              <Badge variant="success" className="text-[10px] px-2 py-0.5">
+                                Connected
+                              </Badge>
+                              <div className="text-[10px] text-muted-foreground font-mono truncate max-w-[180px]" title={m.user.googleAccount.email}>
+                                {m.user.googleAccount.email}
+                              </div>
+                            </div>
+                          ) : m.user.googleAccount ? (
+                            <Badge variant="destructive" className="text-[10px] px-2 py-0.5">
+                              {m.user.googleAccount.status}
+                            </Badge>
+                          ) : (
+                            <Badge variant="warning" className="text-[10px] px-2 py-0.5">
+                              Not Connected
+                            </Badge>
+                          )}
                         </td>
 
                         {/* GitHub Identity */}

@@ -37,6 +37,8 @@ function getSecretKey(): string {
 export interface GoogleOAuthState {
   orgId: string;
   userId: string;
+  purpose?: "ORG_GMAIL" | "USER_GMAIL";
+  returnTo?: string;
   timestamp: number;
   nonce: string;
 }
@@ -97,9 +99,13 @@ export function verifyOAuthState(state: string, currentUserId: string): GoogleOA
 export function generateGoogleOAuthUrl({
   orgId,
   userId,
+  purpose = "ORG_GMAIL",
+  returnTo,
 }: {
   orgId: string;
   userId: string;
+  purpose?: "ORG_GMAIL" | "USER_GMAIL";
+  returnTo?: string;
 }): { url: string; state: string } {
   const { clientId, redirectUri } = getGoogleOAuthClientConfig();
   if (!clientId) {
@@ -109,6 +115,8 @@ export function generateGoogleOAuthUrl({
   const statePayload: GoogleOAuthState = {
     orgId,
     userId,
+    purpose,
+    ...(returnTo ? { returnTo } : {}),
     timestamp: Date.now(),
     nonce: crypto.randomBytes(16).toString("hex"),
   };
@@ -177,9 +185,11 @@ export async function exchangeGoogleCodeForTokens(code: string) {
   });
 
   let email = "unknown@gmail.com";
+  let googleSub: string | undefined;
   if (userRes.ok) {
     const userData = await userRes.json();
     email = userData.email || email;
+    googleSub = typeof userData.id === "string" ? userData.id : undefined;
   }
 
   return {
@@ -187,6 +197,7 @@ export async function exchangeGoogleCodeForTokens(code: string) {
     refreshToken,
     scope,
     email,
+    googleSub,
   };
 }
 
@@ -284,84 +295,116 @@ export async function disconnectGmail(orgId: string, actorId: string) {
     targetId: orgId,
   });
 
+  orgTokenCache.delete(orgId);
   return { success: true };
 }
 
+const TOKEN_CACHE_TTL_MS = 45 * 60 * 1000;
+const orgTokenCache = new Map<string, Promise<{ accessToken: string; fromEmail: string; expiresAt: number }>>();
+
 /**
- * Fetches a valid access token using the encrypted refresh token.
+ * Fetches a valid access token using the encrypted refresh token (cached for 45m, coalescing concurrent calls).
  */
-export async function getGmailAccessToken(orgId: string): Promise<{ accessToken: string; fromEmail: string }> {
-  const org = await prisma.organization.findUnique({
-    where: { id: orgId },
-    select: { settings: true },
-  });
-
-  const settings = (org?.settings as Record<string, unknown>) || {};
-  const gmail = settings.gmail as GmailSettings | undefined;
-
-  if (!gmail?.connected || !gmail.refreshTokenCiphertext) {
-    throw new Error("GMAIL_NOT_CONNECTED");
+export async function getGmailAccessToken(orgId: string, forceRefresh = false): Promise<{ accessToken: string; fromEmail: string }> {
+  if (!forceRefresh) {
+    const cached = orgTokenCache.get(orgId);
+    if (cached) {
+      try {
+        const value = await cached;
+        if (value.expiresAt > Date.now()) {
+          return { accessToken: value.accessToken, fromEmail: value.fromEmail };
+        }
+      } catch {
+        orgTokenCache.delete(orgId);
+      }
+    }
   }
 
-  const refreshToken = decryptToken(gmail.refreshTokenCiphertext);
-  if (!refreshToken) {
-    throw new Error("GMAIL_REFRESH_TOKEN_DECRYPTION_FAILED");
+  const pending = (async () => {
+    const org = await prisma.organization.findUnique({
+      where: { id: orgId },
+      select: { settings: true },
+    });
+
+    const settings = (org?.settings as Record<string, unknown>) || {};
+    const gmail = settings.gmail as GmailSettings | undefined;
+
+    if (!gmail?.connected || !gmail.refreshTokenCiphertext) {
+      throw new Error("GMAIL_NOT_CONNECTED");
+    }
+
+    const refreshToken = decryptToken(gmail.refreshTokenCiphertext);
+    if (!refreshToken) {
+      throw new Error("GMAIL_REFRESH_TOKEN_DECRYPTION_FAILED");
+    }
+
+    const { clientId, clientSecret } = getGoogleOAuthClientConfig();
+    if (!clientId || !clientSecret) {
+      throw new Error("GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET missing");
+    }
+
+    const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        client_id: clientId,
+        client_secret: clientSecret,
+        refresh_token: refreshToken,
+        grant_type: "refresh_token",
+      }),
+    });
+
+    if (!tokenRes.ok) {
+      const err = await tokenRes.text();
+      console.error("Failed to refresh Gmail access token:", err);
+      throw new Error("GMAIL_TOKEN_REFRESH_FAILED");
+    }
+
+    const tokenData = await tokenRes.json();
+    return {
+      accessToken: tokenData.access_token as string,
+      fromEmail: gmail.email || "notifications@opensourcehq.local",
+      expiresAt: Date.now() + TOKEN_CACHE_TTL_MS,
+    };
+  })();
+
+  orgTokenCache.set(orgId, pending);
+  try {
+    const value = await pending;
+    return { accessToken: value.accessToken, fromEmail: value.fromEmail };
+  } catch (err) {
+    orgTokenCache.delete(orgId);
+    throw err;
   }
-
-  const { clientId, clientSecret } = getGoogleOAuthClientConfig();
-  if (!clientId || !clientSecret) {
-    throw new Error("GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET missing");
-  }
-
-  const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      client_id: clientId,
-      client_secret: clientSecret,
-      refresh_token: refreshToken,
-      grant_type: "refresh_token",
-    }),
-  });
-
-  if (!tokenRes.ok) {
-    const err = await tokenRes.text();
-    console.error("Failed to refresh Gmail access token:", err);
-    throw new Error("GMAIL_TOKEN_REFRESH_FAILED");
-  }
-
-  const tokenData = await tokenRes.json();
-  return {
-    accessToken: tokenData.access_token as string,
-    fromEmail: gmail.email || "notifications@opensourcehq.local",
-  };
 }
 
 /**
  * Encodes an email into RFC 2822 format and sends it via Gmail API users.messages.send.
  */
-export async function sendGmailMessage({
-  orgId,
+export async function sendRawGmailMessage({
+  accessToken,
+  fromHeader,
   to,
   subject,
   html,
   text,
+  replyTo,
 }: {
-  orgId: string;
+  accessToken: string;
+  fromHeader: string;
   to: string;
   subject: string;
   html: string;
   text?: string;
+  replyTo?: string;
 }): Promise<{ id: string }> {
-  const { accessToken, fromEmail } = await getGmailAccessToken(orgId);
-
   const boundary = `__boundary_${crypto.randomBytes(12).toString("hex")}__`;
   const plainTextBody = text || html.replace(/<[^>]+>/g, " ").trim();
 
-  // Construct standard MIME multipart/alternative RFC 2822 email
   const messageParts = [
-    `From: OpenSourceHQ <${fromEmail}>`,
+    `From: ${fromHeader}`,
     `To: ${to}`,
+    ...(replyTo ? [`Reply-To: ${replyTo}`] : []),
     `Subject: =?UTF-8?B?${Buffer.from(subject).toString("base64")}?=`,
     `MIME-Version: 1.0`,
     `Content-Type: multipart/alternative; boundary="${boundary}"`,
@@ -401,6 +444,49 @@ export async function sendGmailMessage({
 
   const result = await sendRes.json();
   return { id: result.id };
+}
+
+/**
+ * Encodes an email into RFC 2822 format and sends it via the organization's Gmail API account.
+ */
+export async function sendGmailMessage({
+  orgId,
+  to,
+  subject,
+  html,
+  text,
+}: {
+  orgId: string;
+  to: string;
+  subject: string;
+  html: string;
+  text?: string;
+}): Promise<{ id: string }> {
+  const { accessToken, fromEmail } = await getGmailAccessToken(orgId);
+  try {
+    return await sendRawGmailMessage({
+      accessToken,
+      fromHeader: `OpenSourceHQ <${fromEmail}>`,
+      to,
+      subject,
+      html,
+      text,
+    });
+  } catch (err) {
+    if (err instanceof Error && err.message.includes("401")) {
+      orgTokenCache.delete(orgId);
+      const refreshed = await getGmailAccessToken(orgId, true);
+      return sendRawGmailMessage({
+        accessToken: refreshed.accessToken,
+        fromHeader: `OpenSourceHQ <${refreshed.fromEmail}>`,
+        to,
+        subject,
+        html,
+        text,
+      });
+    }
+    throw err;
+  }
 }
 
 /**

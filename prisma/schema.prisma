@@ -98,6 +98,14 @@ enum GitHubConnectionStatus {
   ERROR
 }
 
+enum GoogleConnectionStatus {
+  CONNECTED
+  DISCONNECTED
+  REVOKED
+  EXPIRED
+  ERROR
+}
+
 enum RepoSyncStatus {
   PENDING
   ACTIVE
@@ -223,6 +231,7 @@ model User {
   taskSubmissions      TaskSubmission[]
   taskReviews          TaskReview[]
   githubAccounts       GitHubAccount[]
+  googleAccount        GoogleAccount?
   menteeMilestones     MenteeMilestone[]        @relation("MenteeMilestoneUser")
   reviewedMilestones   MenteeMilestone[]        @relation("MilestoneReviewer")
   feedbackGiven        Feedback[]               @relation("FeedbackAuthor")
@@ -551,6 +560,34 @@ model GitHubAccount {
   @@unique([userId, providerUserId])
   @@index([username])
   @@index([providerUserId])
+}
+
+model RateLimitBucket {
+  key     String   @id
+  count   Int      @default(0)
+  resetAt DateTime
+
+  @@index([resetAt])
+}
+
+model GoogleAccount {
+  id                     String                 @id @default(cuid())
+  userId                 String                 @unique
+  googleSub              String?
+  email                  String
+  refreshTokenCiphertext String
+  scope                  String
+  status                 GoogleConnectionStatus @default(CONNECTED)
+  connectedAt            DateTime               @default(now())
+  lastUsedAt             DateTime?
+  lastError              String?
+  createdAt              DateTime               @default(now())
+  updatedAt              DateTime               @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([email])
+  @@index([status])
 }
 
 model GitHubInstallation {

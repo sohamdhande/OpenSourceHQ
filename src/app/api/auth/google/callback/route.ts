@@ -7,6 +7,7 @@ import {
   exchangeGoogleCodeForTokens,
   saveGmailIntegration,
 } from "@/features/integrations/gmail-service";
+import { saveUserGoogleAccount } from "@/features/integrations/user-gmail-service";
 
 export async function GET(req: NextRequest) {
   const session = await getSession();
@@ -55,7 +56,42 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  // 2. Authenticated Admin check
+  if (statePayload.purpose === "USER_GMAIL") {
+    const membership = await prisma.organizationMembership.findUnique({
+      where: { organizationId_userId: { organizationId: org.id, userId: session.id } },
+      select: { status: true },
+    });
+    if (membership?.status !== "ACTIVE") {
+      return NextResponse.redirect(new URL("/unauthorized", req.url));
+    }
+
+    const safeTarget =
+      statePayload.returnTo && statePayload.returnTo.startsWith(`/org/${org.slug}/`) && !statePayload.returnTo.startsWith("//")
+        ? statePayload.returnTo
+        : `/org/${org.slug}/student`;
+
+    try {
+      const tokens = await exchangeGoogleCodeForTokens(code);
+      await saveUserGoogleAccount({
+        userId: session.id,
+        orgId: org.id,
+        email: tokens.email,
+        googleSub: tokens.googleSub,
+        refreshToken: tokens.refreshToken,
+        scope: tokens.scope,
+      });
+
+      return NextResponse.redirect(new URL(`${safeTarget}?google=connected`, req.url));
+    } catch (exchangeErr) {
+      const msg = exchangeErr instanceof Error ? exchangeErr.message : "Failed to connect Google Mail";
+      console.error("Failed to complete user Google OAuth integration:", exchangeErr);
+      return NextResponse.redirect(
+        new URL(`${safeTarget}?google=error&message=${encodeURIComponent(msg)}`, req.url)
+      );
+    }
+  }
+
+  // 2. Authenticated Admin check for org-level Gmail integration
   const isAllowed = await canManageOrganization(session, org.id);
   if (!isAllowed) {
     return NextResponse.redirect(

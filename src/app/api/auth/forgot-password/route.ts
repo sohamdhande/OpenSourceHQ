@@ -4,6 +4,10 @@ import prisma from "@/lib/db";
 import { issueAuthToken } from "@/server/auth/tokens";
 import { dispatchPasswordResetEmail } from "@/lib/email/auth-mailer";
 import { logAudit } from "@/lib/audit";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+
+const FORGOT_PASSWORD_WINDOW_MS = 5 * 60 * 1000;
+const MAX_FORGOT_PASSWORD_ATTEMPTS = 20;
 
 const ForgotPasswordSchema = z.object({
   email: z.string().email().max(255),
@@ -11,6 +15,15 @@ const ForgotPasswordSchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
+    const clientIp = getClientIp(req);
+    const rateCheck = await checkRateLimit(`forgot-password:${clientIp}`, MAX_FORGOT_PASSWORD_ATTEMPTS, FORGOT_PASSWORD_WINDOW_MS);
+    if (!rateCheck.allowed) {
+      return NextResponse.json(
+        { error: { code: "TOO_MANY_REQUESTS", message: "Too many password reset requests. Please wait and try again." } },
+        { status: 429, headers: { "Retry-After": String(rateCheck.retryAfterSec ?? 60) } }
+      );
+    }
+
     const body = await req.json();
     const parsed = ForgotPasswordSchema.safeParse(body);
     if (!parsed.success) {

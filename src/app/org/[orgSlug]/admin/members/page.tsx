@@ -12,6 +12,7 @@ export default async function AdminMembersPage({ params }: { params: { orgSlug: 
             select: {
               id: true, name: true, email: true, status: true,
               githubAccounts: { select: { username: true, profileUrl: true } },
+              googleAccount: { select: { email: true, status: true } },
             },
           },
         },
@@ -48,6 +49,9 @@ export default async function AdminMembersPage({ params }: { params: { orgSlug: 
         username: g.username,
         profileUrl: g.profileUrl,
       })),
+      googleAccount: m.user.googleAccount
+        ? { email: m.user.googleAccount.email, status: m.user.googleAccount.status }
+        : null,
     },
   }));
 

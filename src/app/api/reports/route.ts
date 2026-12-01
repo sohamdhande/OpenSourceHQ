@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/server/auth/session";
 import { submitDailyReport, submitSelfTrackedReport } from "@/features/reports/reports-service";
+import { GoogleAccountRequiredError } from "@/features/integrations/user-gmail-service";
 import { DailyReportCreateSchema, SelfTrackedReportCreateSchema } from "@/lib/schemas";
 import { canUseSelfTracking } from "@/server/authorization/policies";
 import prisma from "@/lib/db";
@@ -214,6 +215,12 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true, report });
   } catch (err: unknown) {
+    if (err instanceof GoogleAccountRequiredError) {
+      return NextResponse.json(
+        { error: { code: err.code, message: err.message } },
+        { status: 403 }
+      );
+    }
     const error = err as Error & { code?: string };
     const msg = error.message || "Report submission failed";
     const status = error.code === "P2034" || error.code === "P2002" ? 409 : 400;

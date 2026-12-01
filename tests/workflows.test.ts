@@ -95,6 +95,20 @@ describe("OpenSourceHQ — Core Workflows Integration Suite (A through K)", () =
       activeOrgId: org.id,
       activeOrgRole: "MENTEE",
     };
+
+    await prisma.googleAccount.upsert({
+      where: { userId: menteeUser.id },
+      create: {
+        userId: menteeUser.id,
+        email: menteeUser.email,
+        refreshTokenCiphertext: "test-encrypted-refresh-token",
+        scope: "openid email https://www.googleapis.com/auth/gmail.send",
+        status: "CONNECTED",
+      },
+      update: {
+        status: "CONNECTED",
+      },
+    });
   });
 
   afterAll(async () => {

@@ -3,6 +3,8 @@ import { BlockerStatus, BlockerUrgency, BlockerSource } from "@prisma/client";
 import { SessionUser } from "@/server/auth/session";
 import { logAudit } from "@/lib/audit";
 import { canUseSelfTracking } from "@/server/authorization/policies";
+import { requireUserGoogleConnected } from "@/features/integrations/user-gmail-service";
+import { notifyCohortMentorsOfBlocker } from "@/lib/email/blocker-mailer";
 
 export interface CreateBlockerInput {
   organizationId: string;
@@ -80,6 +82,7 @@ export async function listSelfTrackedBlockers(user: SessionUser, organizationId:
 export async function createBlocker(user: SessionUser, input: CreateBlockerInput) {
   const membership = await prisma.organizationMembership.findUnique({ where: { organizationId_userId: { organizationId: input.organizationId, userId: user.id } } });
   if (membership?.status !== "ACTIVE" || membership.role !== "MENTEE") throw new Error("Only active mentees can raise blockers for themselves.");
+  await requireUserGoogleConnected(user.id);
   const enrollments = await prisma.cohortEnrollment.findMany({
     where: { menteeId: user.id, status: "ACTIVE", cohort: { organizationId: input.organizationId, status: "ACTIVE" } },
     include: { cohort: { include: { mentors: {
@@ -205,6 +208,21 @@ export async function createBlocker(user: SessionUser, input: CreateBlockerInput
     body: `${user.name} reported a ${input.urgency || "MEDIUM"} urgency blocker: "${input.description.substring(0, 80)}"`,
     targetUrl: `/org/${organization.slug}/${recipient.role === "MENTOR" ? "mentor/blockers" : "admin"}`,
   })) });
+  if ((created || reopened) && cohortId) {
+    notifyCohortMentorsOfBlocker({
+      organizationId: input.organizationId,
+      cohortId,
+      blockerId: blocker.id,
+      menteeId: user.id,
+      menteeName: user.name,
+      menteeEmail: user.email,
+      title: blocker.title,
+      description: blocker.description,
+      category: blocker.category,
+      urgency: blocker.urgency,
+      reopened,
+    }).catch((err) => console.error("Failed to notify cohort mentors of blocker:", err));
+  }
   await logAudit({ organizationId: input.organizationId, actorId: user.id, action: reopened ? "BLOCKER_REOPENED_FROM_REPORT" : created ? "BLOCKER_RAISED" : "BLOCKER_UPDATED_FROM_REPORT", targetType: "Blocker", targetId: blocker.id, metadata: { urgency: blocker.urgency, title: blocker.title, source } });
   return blocker;
 }

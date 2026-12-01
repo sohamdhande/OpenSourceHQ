@@ -3,34 +3,10 @@ import prisma from "@/lib/db";
 import bcrypt from "bcryptjs";
 import { createSessionCookie } from "@/server/auth/session";
 import { LoginSchema } from "@/lib/schemas";
+import { checkRateLimit, getClientIp, resetRateLimit } from "@/lib/rate-limit";
 
 const LOGIN_WINDOW_MS = 5 * 60 * 1000;
 const MAX_LOGIN_ATTEMPTS = 15;
-const MAX_RATE_LIMIT_ENTRIES = 5000;
-const loginAttempts = new Map<string, { count: number; resetAt: number }>();
-
-function checkLoginRateLimit(key: string): { allowed: boolean; retryAfterSec?: number } {
-  const now = Date.now();
-  if (loginAttempts.size > MAX_RATE_LIMIT_ENTRIES) {
-    for (const [k, v] of loginAttempts) {
-      if (v.resetAt <= now) loginAttempts.delete(k);
-    }
-    if (loginAttempts.size > MAX_RATE_LIMIT_ENTRIES) {
-      const oldestKey = loginAttempts.keys().next().value;
-      if (oldestKey) loginAttempts.delete(oldestKey);
-    }
-  }
-  const entry = loginAttempts.get(key);
-  if (!entry || entry.resetAt <= now) {
-    loginAttempts.set(key, { count: 1, resetAt: now + LOGIN_WINDOW_MS });
-    return { allowed: true };
-  }
-  if (entry.count >= MAX_LOGIN_ATTEMPTS) {
-    return { allowed: false, retryAfterSec: Math.max(1, Math.ceil((entry.resetAt - now) / 1000)) };
-  }
-  entry.count += 1;
-  return { allowed: true };
-}
 
 export async function POST(req: NextRequest) {
   try {
@@ -41,8 +17,9 @@ export async function POST(req: NextRequest) {
     }
 
     const normalizedEmail = parsed.data.email.toLowerCase().trim();
-    const clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-    const rateCheck = checkLoginRateLimit(`${clientIp}:${normalizedEmail}`);
+    const clientIp = getClientIp(req);
+    const rateLimitKey = `login:${clientIp}:${normalizedEmail}`;
+    const rateCheck = await checkRateLimit(rateLimitKey, MAX_LOGIN_ATTEMPTS, LOGIN_WINDOW_MS);
     if (!rateCheck.allowed) {
       return NextResponse.json(
         { error: { code: "TOO_MANY_REQUESTS", message: "Too many sign-in attempts. Please wait a few minutes and try again." } },
@@ -77,7 +54,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    loginAttempts.delete(`${clientIp}:${normalizedEmail}`);
+    await resetRateLimit(rateLimitKey);
 
     const activeOrg = user.memberships[0];
     const sessionCookie = createSessionCookie({

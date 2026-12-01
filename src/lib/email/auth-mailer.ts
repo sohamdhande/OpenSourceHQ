@@ -1,6 +1,6 @@
 import prisma from "@/lib/db";
 import { sendGmailMessage } from "@/features/integrations/gmail-service";
-import { isOrgGmailConnected, renderEmailCard } from "./evaluation-mailer";
+import { escapeHtml, isOrgGmailConnected, renderEmailCard } from "./evaluation-mailer";
 
 async function findGmailOrgIdForUser(userId: string): Promise<string | null> {
   const memberships = await prisma.organizationMembership.findMany({
@@ -44,7 +44,7 @@ async function dispatchAuthEmail(params: {
       subject: `[OpenSourceHQ] ${params.subject}`,
       html: renderEmailCard({
         heading: params.heading,
-        bodyHtml: `Hi ${params.name || "there"}, ${params.bodyText}`,
+        bodyHtml: `Hi ${escapeHtml(params.name || "there")}, ${params.bodyText}`,
         ctaLabel: params.ctaLabel,
         ctaUrl: url,
         footerNote: params.footerNote,

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/server/auth/session";
 import { createBlocker, createSelfTrackedBlocker, listBlockers, listSelfTrackedBlockers } from "@/features/blockers/blockers-service";
+import { GoogleAccountRequiredError } from "@/features/integrations/user-gmail-service";
 import { BlockerCreateSchema } from "@/lib/schemas";
 import { BlockerStatus } from "@prisma/client";
 
@@ -38,6 +39,12 @@ export async function POST(req: NextRequest) {
       : await createBlocker(session, parsed.data);
     return NextResponse.json({ success: true, blocker });
   } catch (err: unknown) {
+    if (err instanceof GoogleAccountRequiredError) {
+      return NextResponse.json(
+        { error: { code: err.code, message: err.message } },
+        { status: 403 }
+      );
+    }
     const msg = err instanceof Error ? err.message : "Failed to raise blocker";
     const status = msg.includes("Only active") || msg.includes("must be actively") || msg.includes("choose the cohort") ? 403 : 400;
     return NextResponse.json({ error: { code: "BLOCKER_CREATE_FAILED", message: msg } }, { status });
