@@ -3,6 +3,7 @@ import { getSession } from "@/server/auth/session";
 import prisma from "@/lib/db";
 import { canManageOrganization } from "@/server/authorization/policies";
 import { generateGoogleOAuthUrl } from "@/features/integrations/gmail-service";
+import { getAppRedirectUrl } from "@/features/github/github-auth-service";
 
 function safeReturnTo(raw: string | null, orgSlug: string): string | undefined {
   if (!raw) return undefined;
@@ -16,7 +17,7 @@ function safeReturnTo(raw: string | null, orgSlug: string): string | undefined {
 export async function GET(req: NextRequest) {
   const session = await getSession();
   if (!session) {
-    return NextResponse.redirect(new URL("/login?error=auth_required", req.url));
+    return NextResponse.redirect(getAppRedirectUrl("/login?error=auth_required"));
   }
 
   const { searchParams } = new URL(req.url);
@@ -52,14 +53,14 @@ export async function GET(req: NextRequest) {
       select: { status: true },
     });
     if (membership?.status !== "ACTIVE") {
-      return NextResponse.redirect(new URL("/unauthorized", req.url));
+      return NextResponse.redirect(getAppRedirectUrl("/unauthorized"));
     }
   } else {
     // Security check: Must be an authenticated admin of this organization
     const isAllowed = await canManageOrganization(session, org.id);
     if (!isAllowed) {
       return NextResponse.redirect(
-        new URL(`/org/${org.slug}/admin?error=unauthorized_admin_required`, req.url)
+        getAppRedirectUrl(`/org/${org.slug}/admin?error=unauthorized_admin_required`)
       );
     }
   }
@@ -78,7 +79,7 @@ export async function GET(req: NextRequest) {
     const errorRedirect = isUserMode
       ? `${returnTo || `/org/${org.slug}/student`}?google=error&message=${encodeURIComponent(message)}`
       : `/org/${org.slug}/admin/integrations/gmail?status=error&message=${encodeURIComponent(message)}`;
-    return NextResponse.redirect(new URL(errorRedirect, req.url));
+    return NextResponse.redirect(getAppRedirectUrl(errorRedirect));
   }
 }
 

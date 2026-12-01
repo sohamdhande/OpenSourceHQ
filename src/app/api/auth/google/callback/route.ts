@@ -8,11 +8,12 @@ import {
   saveGmailIntegration,
 } from "@/features/integrations/gmail-service";
 import { saveUserGoogleAccount } from "@/features/integrations/user-gmail-service";
+import { getAppRedirectUrl } from "@/features/github/github-auth-service";
 
 export async function GET(req: NextRequest) {
   const session = await getSession();
   if (!session) {
-    return NextResponse.redirect(new URL("/login?error=auth_required", req.url));
+    return NextResponse.redirect(getAppRedirectUrl("/login?error=auth_required"));
   }
 
   const { searchParams } = new URL(req.url);
@@ -23,13 +24,13 @@ export async function GET(req: NextRequest) {
   if (error) {
     console.error("Google OAuth error callback:", error);
     return NextResponse.redirect(
-      new URL(`/platform?error=google_oauth_denied&details=${encodeURIComponent(error)}`, req.url)
+      getAppRedirectUrl(`/platform?error=google_oauth_denied&details=${encodeURIComponent(error)}`)
     );
   }
 
   if (!code || !state) {
     return NextResponse.redirect(
-      new URL("/platform?error=invalid_oauth_response", req.url)
+      getAppRedirectUrl("/platform?error=invalid_oauth_response")
     );
   }
 
@@ -41,7 +42,7 @@ export async function GET(req: NextRequest) {
     const msg = stateErr instanceof Error ? stateErr.message : "Invalid OAuth state";
     console.error("Google OAuth state verification failed:", msg);
     return NextResponse.redirect(
-      new URL(`/platform?error=csrf_state_invalid&details=${encodeURIComponent(msg)}`, req.url)
+      getAppRedirectUrl(`/platform?error=csrf_state_invalid&details=${encodeURIComponent(msg)}`)
     );
   }
 
@@ -52,7 +53,7 @@ export async function GET(req: NextRequest) {
 
   if (!org) {
     return NextResponse.redirect(
-      new URL("/platform?error=organization_not_found", req.url)
+      getAppRedirectUrl("/platform?error=organization_not_found")
     );
   }
 
@@ -62,7 +63,7 @@ export async function GET(req: NextRequest) {
       select: { status: true },
     });
     if (membership?.status !== "ACTIVE") {
-      return NextResponse.redirect(new URL("/unauthorized", req.url));
+      return NextResponse.redirect(getAppRedirectUrl("/unauthorized"));
     }
 
     const safeTarget =
@@ -81,12 +82,12 @@ export async function GET(req: NextRequest) {
         scope: tokens.scope,
       });
 
-      return NextResponse.redirect(new URL(`${safeTarget}?google=connected`, req.url));
+      return NextResponse.redirect(getAppRedirectUrl(`${safeTarget}?google=connected`));
     } catch (exchangeErr) {
       const msg = exchangeErr instanceof Error ? exchangeErr.message : "Failed to connect Google Mail";
       console.error("Failed to complete user Google OAuth integration:", exchangeErr);
       return NextResponse.redirect(
-        new URL(`${safeTarget}?google=error&message=${encodeURIComponent(msg)}`, req.url)
+        getAppRedirectUrl(`${safeTarget}?google=error&message=${encodeURIComponent(msg)}`)
       );
     }
   }
@@ -95,7 +96,7 @@ export async function GET(req: NextRequest) {
   const isAllowed = await canManageOrganization(session, org.id);
   if (!isAllowed) {
     return NextResponse.redirect(
-      new URL(`/org/${org.slug}/admin?error=unauthorized_admin_required`, req.url)
+      getAppRedirectUrl(`/org/${org.slug}/admin?error=unauthorized_admin_required`)
     );
   }
 
@@ -113,13 +114,13 @@ export async function GET(req: NextRequest) {
     });
 
     return NextResponse.redirect(
-      new URL(`/org/${org.slug}/admin/integrations/gmail?status=connected`, req.url)
+      getAppRedirectUrl(`/org/${org.slug}/admin/integrations/gmail?status=connected`)
     );
   } catch (exchangeErr) {
     const msg = exchangeErr instanceof Error ? exchangeErr.message : "Failed to connect Gmail";
     console.error("Failed to complete Google OAuth integration:", exchangeErr);
     return NextResponse.redirect(
-      new URL(`/org/${org.slug}/admin/integrations/gmail?status=error&message=${encodeURIComponent(msg)}`, req.url)
+      getAppRedirectUrl(`/org/${org.slug}/admin/integrations/gmail?status=error&message=${encodeURIComponent(msg)}`)
     );
   }
 }
