@@ -24,6 +24,8 @@ interface Props {
   status: {
     configured: boolean;
     connected: boolean;
+    needsReconnect?: boolean;
+    lastError?: string | null;
     email?: string;
     connectedAt?: string;
     scope?: string;
@@ -139,8 +141,16 @@ export function GmailIntegrationClient({
         <CardHeader className="p-4 border-b border-border/60 bg-muted/10 flex flex-row items-center justify-between">
           <CardTitle className="text-sm font-bold flex items-center gap-2">
             <span>Connection Status</span>
-            <Badge variant={status.connected ? "success" : "secondary"}>
-              {status.connected ? "Active & Connected" : "Not Connected"}
+            <Badge
+              variant={
+                status.needsReconnect ? "destructive" : status.connected ? "success" : "secondary"
+              }
+            >
+              {status.needsReconnect
+                ? "Reconnect Required"
+                : status.connected
+                  ? "Active & Connected"
+                  : "Not Connected"}
             </Badge>
           </CardTitle>
           <span className="text-[11px] font-mono text-muted-foreground">Organization: {orgName}</span>
@@ -148,6 +158,21 @@ export function GmailIntegrationClient({
         <CardContent className="p-5 space-y-4 text-xs">
           {status.connected ? (
             <div className="space-y-4">
+              {status.needsReconnect && (
+                <div
+                  role="alert"
+                  className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive flex items-start gap-2"
+                >
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <p className="font-semibold">Gmail authorization expired or was revoked</p>
+                    <p className="opacity-90">
+                      {status.lastError ||
+                        "Your Google OAuth refresh token is no longer valid. Reconnect Gmail below to resume sending invitations and review notifications."}
+                    </p>
+                  </div>
+                </div>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="p-3 rounded-lg border border-border/60 bg-card">
                   <div className="text-muted-foreground font-medium text-[11px]">Connected Gmail Address</div>
@@ -173,7 +198,16 @@ export function GmailIntegrationClient({
                 </div>
               </div>
 
-              <div className="flex items-center gap-2.5 pt-2">
+              <div className="flex flex-wrap items-center gap-2.5 pt-2">
+                {status.needsReconnect && status.configured && (
+                  <a
+                    href={`/api/auth/google?orgSlug=${orgSlug}`}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90"
+                  >
+                    <Mail className="w-3.5 h-3.5" />
+                    <span>Reconnect Gmail with Google OAuth</span>
+                  </a>
+                )}
                 <Button
                   size="sm"
                   onClick={handleTestEmail}

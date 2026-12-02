@@ -13,7 +13,8 @@ export function escapeHtml(value: string): string {
 
 export function isOrgGmailConnected(settings: unknown): boolean {
   const s = (settings as Record<string, unknown> | null) || {};
-  return Boolean((s.gmail as { connected?: boolean } | undefined)?.connected);
+  const gmail = s.gmail as { connected?: boolean; needsReconnect?: boolean } | undefined;
+  return Boolean(gmail?.connected && !gmail?.needsReconnect);
 }
 
 export function renderEmailCard(params: {

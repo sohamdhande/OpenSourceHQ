@@ -11,6 +11,8 @@ export interface GmailSettings {
   scope?: string;
   connectedAt?: string;
   connectedByUserId?: string;
+  needsReconnect?: boolean;
+  lastError?: string | null;
 }
 
 export function getGoogleOAuthClientConfig() {
@@ -244,6 +246,8 @@ export async function saveGmailIntegration({
     scope: scope || currentGmail.scope || "openid email https://www.googleapis.com/auth/gmail.send",
     connectedAt: new Date().toISOString(),
     connectedByUserId: actorId,
+    needsReconnect: false,
+    lastError: null,
   };
 
   await prisma.organization.update({
@@ -357,7 +361,24 @@ export async function getGmailAccessToken(orgId: string, forceRefresh = false): 
     if (!tokenRes.ok) {
       const err = await tokenRes.text();
       console.error("Failed to refresh Gmail access token:", err);
-      throw new Error("GMAIL_TOKEN_REFRESH_FAILED");
+      const isRevoked = err.includes("invalid_grant");
+      const lastError = isRevoked
+        ? "Google OAuth refresh token expired or was revoked (apps in Testing mode expire tokens every 7 days). Reconnect Gmail and publish your Google OAuth consent screen to Production."
+        : `Google token refresh failed (${tokenRes.status}). Reconnect Gmail to continue sending emails.`;
+      await prisma.organization.update({
+        where: { id: orgId },
+        data: {
+          settings: {
+            ...settings,
+            gmail: {
+              ...gmail,
+              needsReconnect: true,
+              lastError,
+            },
+          } as unknown as Prisma.InputJsonObject,
+        },
+      }).catch(() => {});
+      throw new Error(lastError);
     }
 
     const tokenData = await tokenRes.json();
@@ -515,6 +536,8 @@ export async function getGmailIntegrationStatus(orgId: string) {
   return {
     configured,
     connected: true,
+    needsReconnect: Boolean(gmail.needsReconnect),
+    lastError: gmail.lastError ?? null,
     email: gmail.email,
     connectedAt: gmail.connectedAt,
     scope: gmail.scope,
