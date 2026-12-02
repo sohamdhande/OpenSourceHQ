@@ -75,6 +75,11 @@ export function Sidebar({ user, orgSlug }: SidebarProps) {
         title: "ACCOUNT",
         links: [
           { href: `/org/${orgSlug}/self/profile`, label: "Profile & Settings", icon: Settings },
+          {
+            href: isAdmin ? `/org/${orgSlug}/admin` : `/org/${orgSlug}/mentor`,
+            label: isAdmin ? "Back to Admin" : "Back to Mentor",
+            icon: isAdmin ? ShieldAlert : GraduationCap,
+          },
         ],
       },
     ];

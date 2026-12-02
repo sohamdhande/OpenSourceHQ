@@ -56,6 +56,17 @@ interface GitHubCommandCenterProps {
   githubActivities: any[];
 }
 
+export function filterActivitiesByDate<T extends { occurredAt: string | Date }>(
+  activities: T[],
+  date: string | null
+): T[] {
+  if (!date) return [];
+  return activities.filter((item) => {
+    const d = new Date(item.occurredAt);
+    return !Number.isNaN(d.getTime()) && d.toISOString().split("T")[0] === date;
+  });
+}
+
 export function GitHubCommandCenter({
   ghAccount,
   githubStats,
@@ -64,6 +75,7 @@ export function GitHubCommandCenter({
   const [eventSearch, setEventSearch] = useState("");
   const [eventTypeFilter, setEventTypeFilter] = useState<string>("ALL");
   const [hoveredCell, setHoveredCell] = useState<{ date: string; count: number } | null>(null);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
 
   const totalEvents =
     githubStats.totalCommits +
@@ -149,9 +161,14 @@ export function GitHubCommandCenter({
     return "bg-emerald-500 border-emerald-600";
   };
 
+  const selectedDayActivities = useMemo(
+    () => filterActivitiesByDate(githubActivities, selectedDate),
+    [githubActivities, selectedDate]
+  );
+
   // Filtered event stream
   const filteredActivities = useMemo(() => {
-    return githubActivities.filter((item) => {
+    const matched = githubActivities.filter((item) => {
       if (eventTypeFilter !== "ALL") {
         if (eventTypeFilter === "PULL_REQUEST") {
           if (!String(item.activityType).startsWith("PULL_REQUEST")) return false;
@@ -169,6 +186,7 @@ export function GitHubCommandCenter({
       }
       return true;
     });
+    return matched.slice(0, 50);
   }, [githubActivities, eventTypeFilter, eventSearch]);
 
   const typeDistribution = [
@@ -382,15 +400,19 @@ export function GitHubCommandCenter({
                       if (!cell) {
                         return <div key={dayIdx} className="w-[11px] h-[11px]" />;
                       }
+                      const isSelected = selectedDate === cell.date;
                       return (
-                        <div
+                        <button
                           key={cell.date}
+                          type="button"
+                          onClick={() => setSelectedDate((prev) => (prev === cell.date ? null : cell.date))}
                           onMouseEnter={() => setHoveredCell({ date: cell.date, count: cell.count })}
                           onMouseLeave={() => setHoveredCell(null)}
+                          aria-label={`${cell.count} contribution${cell.count === 1 ? "" : "s"} on ${cell.date}`}
                           title={`${cell.count} contribution${cell.count === 1 ? "" : "s"} on ${cell.date}`}
-                          className={`w-[11px] h-[11px] rounded-[2px] border transition-transform hover:scale-125 cursor-default ${getHeatColor(
+                          className={`w-[11px] h-[11px] rounded-[2px] border transition-transform hover:scale-125 cursor-pointer focus:outline-none ${getHeatColor(
                             cell.count
-                          )}`}
+                          )} ${isSelected ? "ring-2 ring-primary ring-offset-1 ring-offset-card scale-125" : ""}`}
                         />
                       );
                     })}
@@ -420,6 +442,31 @@ export function GitHubCommandCenter({
             <span>More</span>
           </div>
         </div>
+
+        {selectedDate && (
+          <div className="mt-4 pt-4 border-t border-border space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-mono">
+                <Calendar className="w-3.5 h-3.5 text-primary" />
+                <span className="font-semibold text-foreground">
+                  Activity on {formatDate(selectedDate)}
+                </span>
+                <Badge variant="secondary" className="text-[10px] font-mono">
+                  {selectedDayActivities.length} {selectedDayActivities.length === 1 ? "event" : "events"}
+                </Badge>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedDate(null)}
+                className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-mono text-muted-foreground hover:text-foreground hover:bg-muted/50"
+              >
+                <X className="w-3 h-3" />
+                <span>Clear</span>
+              </button>
+            </div>
+            <ActivityTimeline items={selectedDayActivities} />
+          </div>
+        )}
       </div>
 
       {/* ── SECTION D & E: REPOSITORY DISTRIBUTION & ACTIVITY TYPE BREAKDOWN ── */}
@@ -570,7 +617,7 @@ export function GitHubCommandCenter({
           </div>
         </div>
 
-        <ActivityTimeline items={filteredActivities} />
+        <ActivityTimeline items={filteredActivities} hideSummary />
       </div>
     </div>
   );

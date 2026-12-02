@@ -690,13 +690,34 @@ export default async function StudentDashboardPage({ params }: { params: { orgSl
             <CardContent className="p-4">
               {recentActivities.length ? (
                 <ActivityTimeline items={recentActivities} />
-              ) : (
+              ) : !ghAccount ? (
                 <div className="rounded-lg border border-dashed border-border px-4 py-6 text-center">
-                  <p className="text-sm font-medium">No verified activity for your selected repositories yet</p>
-                  <p className="mt-1 text-xs leading-5 text-muted-foreground">Choose the repositories you work on and link your GitHub identity. Public activity is synced periodically.</p>
+                  <p className="text-sm font-medium">Connect your GitHub account</p>
+                  <p className="mt-1 text-xs leading-5 text-muted-foreground">Link your GitHub identity and choose repositories to track your commits and pull requests.</p>
                   <div className="mt-3 flex flex-wrap justify-center gap-2">
                     <Link href={`/org/${params.orgSlug}/student/repositories`}><Button size="sm" variant="outline">Choose repositories</Button></Link>
                     <Link href={`/org/${params.orgSlug}/student/github`}><Button size="sm">Connect GitHub</Button></Link>
+                  </div>
+                </div>
+              ) : selectedRepositories.length === 0 ? (
+                <div className="rounded-lg border border-dashed border-border px-4 py-6 text-center">
+                  <p className="text-sm font-medium">No repositories selected yet</p>
+                  <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                    Connected as <span className="font-mono text-foreground">@{ghAccount.username}</span>. Pick the repositories you work on to start tracking commits and PRs.
+                  </p>
+                  <div className="mt-3 flex flex-wrap justify-center gap-2">
+                    <Link href={`/org/${params.orgSlug}/student/repositories`}><Button size="sm">Choose Repositories</Button></Link>
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-lg border border-dashed border-border px-4 py-6 text-center">
+                  <p className="text-sm font-medium">No verified activity for your selected repositories yet</p>
+                  <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                    Connected as <span className="font-mono text-foreground">@{ghAccount.username}</span> · Tracking {selectedRepositories.length} {selectedRepositories.length === 1 ? "repository" : "repositories"}. Commits, PRs, and reviews will appear here after the next sync.
+                  </p>
+                  <div className="mt-3 flex flex-wrap justify-center gap-2">
+                    <Link href={`/org/${params.orgSlug}/student/repositories`}><Button size="sm" variant="outline">Manage Repositories</Button></Link>
+                    <Link href={`/org/${params.orgSlug}/student/github`}><Button size="sm">GitHub Telemetry</Button></Link>
                   </div>
                 </div>
               )}

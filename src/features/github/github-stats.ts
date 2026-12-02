@@ -1,4 +1,5 @@
 import type { GitHubStats } from "@/components/github/github-command-center";
+import prisma from "@/lib/db";
 
 export interface RawGitHubActivityForStats {
   activityType: string;
@@ -101,5 +102,57 @@ export function computeGitHubStats(activities: RawGitHubActivityForStats[]): Git
     firstActivityDate,
     lastActivityDate,
   };
+}
+
+/**
+ * Loads the last 52 weeks of verified GitHub activity for a member's selected repositories
+ * and computes both aggregated stats and timeline items.
+ */
+export async function fetchMemberGitHubTelemetry(
+  organizationId: string,
+  githubAccountId: string | undefined,
+  selectedRepositoryIds: string[]
+) {
+  if (!githubAccountId || selectedRepositoryIds.length === 0) {
+    return { stats: computeGitHubStats([]), activities: [] };
+  }
+
+  const oneYearAgo = new Date();
+  oneYearAgo.setDate(oneYearAgo.getDate() - 365);
+
+  // shortcut: capped at 2,000 events per 52 weeks to bound pod memory; paginate or aggregate in SQL if a member exceeds this.
+  const rawActivities = await prisma.gitHubActivity.findMany({
+    where: {
+      githubAccountId,
+      organizationId,
+      repositoryId: { in: selectedRepositoryIds },
+      isFixture: false,
+      occurredAt: { gte: oneYearAgo },
+    },
+    select: {
+      id: true,
+      title: true,
+      url: true,
+      activityType: true,
+      isFixture: true,
+      occurredAt: true,
+      repository: { select: { name: true, fullName: true } },
+    },
+    orderBy: { occurredAt: "desc" },
+    take: 2000,
+  });
+
+  const stats = computeGitHubStats(rawActivities);
+  const activities = rawActivities.map((a) => ({
+    id: a.id,
+    title: a.title,
+    url: a.url,
+    activityType: a.activityType,
+    isFixture: a.isFixture,
+    occurredAt: a.occurredAt,
+    repositoryName: a.repository?.fullName ?? null,
+  }));
+
+  return { stats, activities };
 }
 

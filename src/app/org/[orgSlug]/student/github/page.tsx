@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Github, AlertTriangle } from "lucide-react";
 import { isGitHubConfigured } from "@/features/github/github-service";
-import { computeGitHubStats } from "@/features/github/github-stats";
+import { fetchMemberGitHubTelemetry } from "@/features/github/github-stats";
 import { GitHubCommandCenter } from "@/components/github/github-command-center";
 
 export default async function StudentGitHubPage({ params }: { params: { orgSlug: string } }) {
@@ -31,37 +31,11 @@ export default async function StudentGitHubPage({ params }: { params: { orgSlug:
   });
   const selectedRepositoryIds = selectedRepositories.map((item) => item.repositoryId);
 
-  const activityWhere =
-    isConnected && ghAccount && selectedRepositoryIds.length
-      ? {
-          githubAccountId: ghAccount.id,
-          organizationId: org.id,
-          repositoryId: { in: selectedRepositoryIds },
-          isFixture: false,
-        }
-      : null;
-
-  const [activities, allActivitiesForStats] = activityWhere
-    ? await Promise.all([
-        prisma.gitHubActivity.findMany({
-          where: activityWhere,
-          include: { repository: { select: { fullName: true, url: true } } },
-          orderBy: { occurredAt: "desc" },
-          take: 50,
-        }),
-        prisma.gitHubActivity.findMany({
-          where: activityWhere,
-          select: {
-            activityType: true,
-            occurredAt: true,
-            repository: { select: { name: true, fullName: true } },
-          },
-          orderBy: { occurredAt: "desc" },
-        }),
-      ])
-    : [[], []];
-
-  const githubStats = computeGitHubStats(allActivitiesForStats);
+  const { stats: githubStats, activities } = await fetchMemberGitHubTelemetry(
+    org.id,
+    isConnected && ghAccount ? ghAccount.id : undefined,
+    selectedRepositoryIds
+  );
   const configured = isGitHubConfigured();
 
   return (

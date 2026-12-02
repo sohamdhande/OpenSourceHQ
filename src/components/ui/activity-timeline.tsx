@@ -21,7 +21,13 @@ export interface ActivityItem {
   repositoryName?: string | null;
 }
 
-export function ActivityTimeline({ items }: { items: ActivityItem[] }) {
+export function ActivityTimeline({
+  items,
+  hideSummary = false,
+}: {
+  items: ActivityItem[];
+  hideSummary?: boolean;
+}) {
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -163,7 +169,7 @@ export function ActivityTimeline({ items }: { items: ActivityItem[] }) {
                 </div>
               )}
 
-              {item.summary && (
+              {!hideSummary && item.summary && (
                 <p className="text-[11px] text-muted-foreground line-clamp-2 leading-relaxed">
                   {item.summary}
                 </p>

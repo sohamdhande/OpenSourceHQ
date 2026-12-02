@@ -28,6 +28,7 @@ vi.mock("@/features/integrations/gmail-service", async (importOriginal) => {
 import { dispatchPasswordResetEmail } from "@/lib/email/auth-mailer";
 import { GET as getCronReminders } from "@/app/api/cron/reminders/route";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { filterActivitiesByDate } from "@/components/github/github-command-center";
 
 describe("Audit Fixes Verification", () => {
   const originalEnv = { ...process.env };
@@ -140,6 +141,16 @@ describe("Audit Fixes Verification", () => {
     const blocked = await checkRateLimit("login:1.2.3.4:a@b.com", 15, 300_000);
     expect(blocked.allowed).toBe(false);
     expect(blocked.retryAfterSec).toBeGreaterThan(0);
+  });
+
+  it("filterActivitiesByDate matches exact UTC day and ignores invalid dates", () => {
+    const items = [
+      { id: "1", occurredAt: "2026-09-12T10:00:00.000Z" },
+      { id: "2", occurredAt: "2026-09-13T00:15:00.000Z" },
+      { id: "3", occurredAt: "not-a-date" },
+    ];
+    expect(filterActivitiesByDate(items, "2026-09-12").map((i) => i.id)).toEqual(["1"]);
+    expect(filterActivitiesByDate(items, null)).toEqual([]);
   });
 });
 

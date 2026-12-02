@@ -173,8 +173,19 @@ export function Topbar({ user, orgSlug }: TopbarProps) {
         )}
         {isStaffEligibleForSelfTracking && user.activeOrgId && (
           user.selfTrackingEnabled ? (
-            <Link
-              href={`/org/${orgSlug}/self`}
+            <>
+              {isSelfView && !isAdmin && (
+                <Link
+                  href={`/org/${orgSlug}/mentor`}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-secondary/60 px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  title="Return to Mentor workspace"
+                >
+                  <GraduationCap className="h-3.5 w-3.5 text-emerald-500" />
+                  <span>Back to Mentor</span>
+                </Link>
+              )}
+              <Link
+                href={`/org/${orgSlug}/self`}
               aria-current={isSelfView ? "page" : undefined}
               className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ${
                 isSelfView
@@ -186,6 +197,7 @@ export function Topbar({ user, orgSlug }: TopbarProps) {
               <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
               <span className="hidden md:inline">My Open Source</span>
             </Link>
+            </>
           ) : (
             <button
               type="button"

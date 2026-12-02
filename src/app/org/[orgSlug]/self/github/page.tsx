@@ -6,7 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Github } from "lucide-react";
 import { isGitHubConfigured } from "@/features/github/github-service";
-import { computeGitHubStats } from "@/features/github/github-stats";
+import { fetchMemberGitHubTelemetry } from "@/features/github/github-stats";
 import { GitHubCommandCenter } from "@/components/github/github-command-center";
 
 export default async function SelfGitHubPage({ params }: { params: { orgSlug: string } }) {
@@ -31,37 +31,11 @@ export default async function SelfGitHubPage({ params }: { params: { orgSlug: st
   });
   const selectedRepositoryIds = selectedRepositories.map((item) => item.repositoryId);
 
-  const activityWhere =
-    isConnected && ghAccount && selectedRepositoryIds.length
-      ? {
-          githubAccountId: ghAccount.id,
-          organizationId: org.id,
-          repositoryId: { in: selectedRepositoryIds },
-          isFixture: false,
-        }
-      : null;
-
-  const [activities, allActivitiesForStats] = activityWhere
-    ? await Promise.all([
-        prisma.gitHubActivity.findMany({
-          where: activityWhere,
-          include: { repository: { select: { fullName: true, url: true } } },
-          orderBy: { occurredAt: "desc" },
-          take: 50,
-        }),
-        prisma.gitHubActivity.findMany({
-          where: activityWhere,
-          select: {
-            activityType: true,
-            occurredAt: true,
-            repository: { select: { name: true, fullName: true } },
-          },
-          orderBy: { occurredAt: "desc" },
-        }),
-      ])
-    : [[], []];
-
-  const stats = computeGitHubStats(allActivitiesForStats);
+  const { stats, activities } = await fetchMemberGitHubTelemetry(
+    org.id,
+    isConnected && ghAccount ? ghAccount.id : undefined,
+    selectedRepositoryIds
+  );
   const githubConfigured = isGitHubConfigured();
 
   if (!isConnected) {
@@ -89,7 +63,7 @@ export default async function SelfGitHubPage({ params }: { params: { orgSlug: st
               </p>
             </div>
             {githubConfigured ? (
-              <Link href="/api/auth/github?mode=link">
+              <Link href={`/api/auth/github?action=link&redirectUrl=${encodeURIComponent(`/org/${org.slug}/self/github`)}`}>
                 <Button size="sm" className="bg-emerald-500 text-zinc-950 font-semibold hover:bg-emerald-400 gap-1.5">
                   <Github className="w-4 h-4" />
                   Connect GitHub Account
