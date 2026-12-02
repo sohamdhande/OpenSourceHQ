@@ -12,7 +12,7 @@ export interface GmailSettings {
   connectedAt?: string;
   connectedByUserId?: string;
   needsReconnect?: boolean;
-  lastError?: string | null;
+  lastError?: string;
 }
 
 export function getGoogleOAuthClientConfig() {
@@ -246,8 +246,6 @@ export async function saveGmailIntegration({
     scope: scope || currentGmail.scope || "openid email https://www.googleapis.com/auth/gmail.send",
     connectedAt: new Date().toISOString(),
     connectedByUserId: actorId,
-    needsReconnect: false,
-    lastError: null,
   };
 
   await prisma.organization.update({
@@ -363,21 +361,17 @@ export async function getGmailAccessToken(orgId: string, forceRefresh = false): 
       console.error("Failed to refresh Gmail access token:", err);
       const isRevoked = err.includes("invalid_grant");
       const lastError = isRevoked
-        ? "Google OAuth refresh token expired or was revoked (apps in Testing mode expire tokens every 7 days). Reconnect Gmail and publish your Google OAuth consent screen to Production."
-        : `Google token refresh failed (${tokenRes.status}). Reconnect Gmail to continue sending emails.`;
+        ? "Google OAuth token expired or was revoked. Reconnect Gmail (and publish your Google OAuth app to Production so tokens don't expire every 7 days)."
+        : `Gmail token refresh failed (${tokenRes.status}). Please reconnect Gmail.`;
       await prisma.organization.update({
         where: { id: orgId },
         data: {
           settings: {
             ...settings,
-            gmail: {
-              ...gmail,
-              needsReconnect: true,
-              lastError,
-            },
+            gmail: { ...gmail, needsReconnect: true, lastError },
           } as unknown as Prisma.InputJsonObject,
         },
-      }).catch(() => {});
+      });
       throw new Error(lastError);
     }
 
@@ -536,11 +530,11 @@ export async function getGmailIntegrationStatus(orgId: string) {
   return {
     configured,
     connected: true,
-    needsReconnect: Boolean(gmail.needsReconnect),
-    lastError: gmail.lastError ?? null,
     email: gmail.email,
     connectedAt: gmail.connectedAt,
     scope: gmail.scope,
+    needsReconnect: Boolean(gmail.needsReconnect),
+    lastError: gmail.lastError,
     redirectUri,
   };
 }

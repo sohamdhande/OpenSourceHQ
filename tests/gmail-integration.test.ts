@@ -1,10 +1,12 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import {
   generateGoogleOAuthUrl,
   signOAuthState,
   verifyOAuthState,
   getGoogleOAuthClientConfig,
+  getGmailAccessToken,
 } from "../src/features/integrations/gmail-service";
+import prisma from "../src/lib/db";
 import { encryptToken, decryptToken } from "../src/lib/encryption";
 import fs from "fs";
 import path from "path";
@@ -106,6 +108,30 @@ describe("Gmail OAuth Integration & Security", () => {
 
     expect(gitignoreContent).toMatch(/\.env/);
     expect(gitignoreContent).toMatch(/\.env\.local/);
+  });
+
+  it("8. marks org Gmail as needsReconnect when Google returns invalid_grant", async () => {
+    const cipher = encryptToken("1//expired_token");
+    vi.spyOn(prisma.organization, "findUnique").mockResolvedValueOnce({
+      settings: { gmail: { connected: true, email: "org@example.com", refreshTokenCiphertext: cipher } },
+    } as never);
+    const updateSpy = vi.spyOn(prisma.organization, "update").mockResolvedValueOnce({} as never);
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify({ error: "invalid_grant" }), { status: 400 })
+    );
+
+    await expect(getGmailAccessToken("org-expired-test", true)).rejects.toThrow(/expired or was revoked/i);
+    expect(updateSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "org-expired-test" },
+        data: {
+          settings: expect.objectContaining({
+            gmail: expect.objectContaining({ needsReconnect: true }),
+          }),
+        },
+      })
+    );
+    vi.restoreAllMocks();
   });
 });
 
