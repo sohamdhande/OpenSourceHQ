@@ -49,3 +49,33 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+  deploy:
+    needs: build-and-publish
+    if: github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, opensourcehq-k8s]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Ensure kubectl is available
+        run: |
+          if ! command -v kubectl >/dev/null 2>&1; then
+            mkdir -p /tmp/bin
+            curl -sSL -o /tmp/bin/kubectl "https://dl.k8s.io/release/$(curl -sSL https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+            chmod +x /tmp/bin/kubectl
+            echo "/tmp/bin" >> "$GITHUB_PATH"
+          fi
+
+      - name: Run Prisma migration job
+        run: |
+          SHORT_SHA="${GITHUB_SHA::7}"
+          kubectl -n nst-events delete job opensourcehq-prisma-migrate --ignore-not-found
+          sed "s/:f58de38/:${SHORT_SHA}/g" k8s/03-migration-job.yaml | kubectl apply -f -
+          kubectl -n nst-events wait --for=condition=complete job/opensourcehq-prisma-migrate --timeout=180s
+
+      - name: Roll out OpenSourceHQ deployment
+        run: |
+          SHORT_SHA="${GITHUB_SHA::7}"
+          kubectl -n nst-events set image deployment/opensourcehq-app opensourcehq="ghcr.io/${{ github.repository }}:${SHORT_SHA}"
+          kubectl -n nst-events rollout status deployment/opensourcehq-app --timeout=180s
+

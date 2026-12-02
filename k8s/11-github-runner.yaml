@@ -1,0 +1,79 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: opensourcehq-github-runner
+  namespace: nst-events
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: opensourcehq-github-runner
+  namespace: nst-events
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "pods/log", "services", "configmaps"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments", "replicasets"]
+    verbs: ["get", "list", "watch", "patch", "update"]
+  - apiGroups: ["batch"]
+    resources: ["jobs", "cronjobs"]
+    verbs: ["get", "list", "watch", "create", "delete", "patch", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: opensourcehq-github-runner
+  namespace: nst-events
+subjects:
+  - kind: ServiceAccount
+    name: opensourcehq-github-runner
+    namespace: nst-events
+roleRef:
+  kind: Role
+  name: opensourcehq-github-runner
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opensourcehq-github-runner
+  namespace: nst-events
+  labels:
+    app: opensourcehq-github-runner
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: opensourcehq-github-runner
+  template:
+    metadata:
+      labels:
+        app: opensourcehq-github-runner
+    spec:
+      serviceAccountName: opensourcehq-github-runner
+      restartPolicy: Always
+      containers:
+        - name: runner
+          image: myoung34/github-runner:latest
+          env:
+            - name: REPO_URL
+              value: https://github.com/sohamdhande/OpenSourceHQ
+            - name: RUNNER_NAME_PREFIX
+              value: opensourcehq-k8s
+            - name: RUNNER_WORKDIR
+              value: /tmp/runner
+            - name: LABELS
+              value: opensourcehq-k8s
+            - name: ACCESS_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: opensourcehq-github-runner
+                  key: ACCESS_TOKEN
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
