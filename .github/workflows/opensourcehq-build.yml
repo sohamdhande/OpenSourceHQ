@@ -76,6 +76,7 @@ jobs:
       - name: Roll out OpenSourceHQ deployment
         run: |
           SHORT_SHA="${GITHUB_SHA::7}"
-          kubectl -n nst-events set image deployment/opensourcehq-app opensourcehq="ghcr.io/${{ github.repository }}:${SHORT_SHA}"
+          REPO_LOWER="$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')"
+          kubectl -n nst-events set image deployment/opensourcehq-app opensourcehq="ghcr.io/${REPO_LOWER}:${SHORT_SHA}"
           kubectl -n nst-events rollout status deployment/opensourcehq-app --timeout=180s
 
