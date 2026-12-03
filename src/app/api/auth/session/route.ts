@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getSession } from "@/server/auth/session";
+import { APP_TIMEZONE } from "@/lib/timezone";
 
 /**
  * Return the signed-in user's session. When orgSlug is supplied, resolve the
@@ -35,7 +36,7 @@ export async function GET(request: NextRequest) {
       activeOrgId: organization.id,
       activeOrgSlug: organization.slug,
       activeOrgName: organization.name,
-      activeOrgTimezone: organization.timezone,
+      activeOrgTimezone: APP_TIMEZONE,
       activeOrgRole: membership?.role ?? (session.isPlatformSuperAdmin ? "ORG_ADMIN" : undefined),
     },
   }, { headers: { "Cache-Control": "private, no-store" } });

@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Calendar, CheckCircle2, ClipboardCheck, Link2, Plus, UserCheck, Video, X } from "lucide-react";
-import { formatDate, formatTimeUtc } from "@/lib/date";
+import { APP_TIMEZONE, APP_TIMEZONE_LABEL, formatDateTimeInTimeZone, localDateTimeToUtcISOString } from "@/lib/timezone";
 
 export interface MentorEventItem {
   id: string;
@@ -104,9 +104,9 @@ export function MentorEventsClient({
           targetMenteeId: isOneOnOne ? mentee!.id : undefined,
           title: isOneOnOne ? `${evTitle.trim()} — ${mentee!.name}` : evTitle.trim(),
           description: evDesc.trim() || undefined,
-          startsAt: new Date(evStart).toISOString(),
-          endsAt: new Date(evEnd).toISOString(),
-          timezone: organizationTimezone,
+          startsAt: localDateTimeToUtcISOString(evStart, APP_TIMEZONE),
+          endsAt: localDateTimeToUtcISOString(evEnd, APP_TIMEZONE),
+          timezone: APP_TIMEZONE,
           location: evDeliveryMode === "offline" ? evLocation.trim() || undefined : undefined,
           meetingUrl: evDeliveryMode === "online" ? evMeetingUrl.trim() || undefined : undefined,
         }),
@@ -239,7 +239,7 @@ export function MentorEventsClient({
                     <span className="text-xs text-muted-foreground ml-2">({ev.cohort?.name || "All Cohorts"})</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Badge variant="outline">{formatDate(ev.startsAt)}</Badge>
+                    <Badge variant="outline">{formatDateTimeInTimeZone(ev.startsAt, APP_TIMEZONE)}</Badge>
                     <Button
                       size="sm"
                       variant="outline"
@@ -273,7 +273,7 @@ export function MentorEventsClient({
                 <div className="flex flex-wrap items-center gap-3 text-muted-foreground">
                   <span className="inline-flex items-center gap-1.5">
                     <Calendar className="w-3.5 h-3.5" />
-                    {formatDate(ev.startsAt)} &bull; {formatTimeUtc(ev.startsAt)} &mdash; {formatTimeUtc(ev.endsAt)}
+                    {formatDateTimeInTimeZone(ev.startsAt, APP_TIMEZONE)} &mdash; {formatDateTimeInTimeZone(ev.endsAt, APP_TIMEZONE)}
                   </span>
                   {ev.location && <span>Location: {ev.location}</span>}
                   {ev.meetingUrl && (
@@ -323,6 +323,7 @@ export function MentorEventsClient({
             </CardHeader>
             <CardContent className="p-4">
               <form onSubmit={handleScheduleSubmit} className="space-y-3 text-xs">
+                <p className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">Times are entered and displayed in <strong className="text-foreground">{APP_TIMEZONE_LABEL}</strong>.</p>
                 {evError && <p className="text-destructive bg-destructive/10 p-2 rounded">{evError}</p>}
                 {modalMode === "oneOnOne" ? (
                   <div>

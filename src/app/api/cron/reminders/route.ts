@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { sendGmailMessage } from "@/features/integrations/gmail-service";
 import { isOrgGmailConnected } from "@/lib/email/evaluation-mailer";
-import { getDateKeyInTimeZone } from "@/lib/timezone";
+import { APP_TIMEZONE, getDateKeyInTimeZone } from "@/lib/timezone";
 import { isAuthorizedCronRequest } from "@/server/auth/session";
 
 export const dynamic = "force-dynamic";
@@ -29,6 +29,7 @@ export async function GET(request: NextRequest) {
   }
 
   const now = new Date();
+  await prisma.rateLimitBucket.deleteMany({ where: { resetAt: { lt: now } } });
   const next24h = new Date(now.getTime() + 24 * 60 * 60 * 1000);
   const organizations = await prisma.organization.findMany({
     where: { archivedAt: null },
@@ -40,7 +41,7 @@ export async function GET(request: NextRequest) {
 
   for (const org of organizations) {
     const gmailConnected = isOrgGmailConnected(org.settings);
-    const todayKey = getDateKeyInTimeZone(now, org.timezone || "UTC");
+    const todayKey = getDateKeyInTimeZone(now, APP_TIMEZONE);
     const pending: PendingReminder[] = [];
 
     const [enrollments, todayReports, dueAssignments, upcomingEvents] = await Promise.all([

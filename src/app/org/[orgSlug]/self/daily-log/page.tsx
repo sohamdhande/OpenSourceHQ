@@ -1,7 +1,7 @@
 import React from "react";
 import prisma from "@/lib/db";
 import { getSession } from "@/server/auth/session";
-import { computeReportingStreak, getDateKeyInTimeZone } from "@/lib/timezone";
+import { APP_TIMEZONE, computeReportingStreak, getDateKeyInTimeZone } from "@/lib/timezone";
 import { SelfDailyLogClient } from "./self-daily-log-client";
 
 export default async function SelfDailyLogPage({ params }: { params: { orgSlug: string } }) {
@@ -11,7 +11,7 @@ export default async function SelfDailyLogPage({ params }: { params: { orgSlug: 
   const org = await prisma.organization.findUnique({ where: { slug: params.orgSlug } });
   if (!org) return null;
 
-  const todayKey = getDateKeyInTimeZone(new Date(), org.timezone || "UTC");
+  const todayKey = getDateKeyInTimeZone(new Date(), APP_TIMEZONE);
   const today = new Date(`${todayKey}T00:00:00.000Z`);
 
   const [existing, pastReports] = await Promise.all([

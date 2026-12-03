@@ -5,6 +5,7 @@ import prisma from "@/lib/db";
 import { CohortCreateSchema } from "@/lib/schemas";
 import type { Prisma } from "@prisma/client";
 import { logAudit } from "@/lib/audit";
+import { APP_TIMEZONE } from "@/lib/timezone";
 
 function apiError(code: string, message: string, status: number) {
   return NextResponse.json({ error: { code, message } }, { status });
@@ -91,7 +92,7 @@ export async function POST(req: NextRequest, { params }: { params: { orgId: stri
         description: data.description?.trim() || null,
         startDate,
         endDate,
-        timezone: data.timezone || "UTC",
+        timezone: APP_TIMEZONE,
         createdById: session.id,
         mentors: mentorIds.length ? { create: mentorIds.map((mentorId) => ({ mentorId })) } : undefined,
         enrollments: menteeIds.length ? { create: menteeIds.map((menteeId) => ({ menteeId, status: "ACTIVE" })) } : undefined,

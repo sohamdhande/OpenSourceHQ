@@ -1,6 +1,7 @@
 import React from "react";
 import prisma from "@/lib/db";
 import { AdminEventsClient } from "./admin-events-client";
+import { APP_TIMEZONE } from "@/lib/timezone";
 
 export default async function AdminEventsPage({ params }: { params: { orgSlug: string } }) {
   const org = await prisma.organization.findUnique({
@@ -78,7 +79,7 @@ export default async function AdminEventsPage({ params }: { params: { orgSlug: s
       cohorts={org.cohorts}
       mentees={mentees}
       orgId={org.id}
-      organizationTimezone={org.timezone || "UTC"}
+      organizationTimezone={APP_TIMEZONE}
     />
   );
 }

@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/input";
-import { formatDateTimeInTimeZone } from "@/lib/timezone";
+import { APP_TIMEZONE, APP_TIMEZONE_LABEL, formatDateTimeInTimeZone } from "@/lib/timezone";
 
 type RSVP = {
   id: string;
@@ -103,7 +103,7 @@ export function StudentEventsClient({ organizationId, organizationName }: { orga
         <div>
           <div className="page-eyebrow"><CalendarDays className="h-3.5 w-3.5" /> COHORT CALENDAR</div>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight">Events & sessions</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">View upcoming sessions for {organizationName}, RSVP, and request an absence when needed. Times are shown in each event’s organization timezone.</p>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">View upcoming sessions for {organizationName}, RSVP, and request an absence when needed. Times are shown in {APP_TIMEZONE_LABEL}.</p>
         </div>
         <div className="flex rounded-xl border border-border bg-card p-1" aria-label="Event time filter">
           <button type="button" onClick={() => setFilter("UPCOMING")} aria-pressed={filter === "UPCOMING"} className={`rounded-lg px-3 py-2 text-xs font-medium transition-colors ${filter === "UPCOMING" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>Upcoming</button>
@@ -138,8 +138,8 @@ export function StudentEventsClient({ organizationId, organizationName }: { orga
                     </div>
                     {event.description && <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-muted-foreground">{event.description}</p>}
                     <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted-foreground">
-                      <span className="inline-flex items-center gap-1.5"><CalendarDays className="h-3.5 w-3.5" />{formatDateTimeInTimeZone(event.startsAt, event.timezone || "UTC")}</span>
-                      <span className="inline-flex items-center gap-1.5"><Clock3 className="h-3.5 w-3.5" />Ends {formatDateTimeInTimeZone(event.endsAt, event.timezone || "UTC")}</span>
+                      <span className="inline-flex items-center gap-1.5"><CalendarDays className="h-3.5 w-3.5" />{formatDateTimeInTimeZone(event.startsAt, APP_TIMEZONE)}</span>
+                      <span className="inline-flex items-center gap-1.5"><Clock3 className="h-3.5 w-3.5" />Ends {formatDateTimeInTimeZone(event.endsAt, APP_TIMEZONE)}</span>
                       {event.location && <span className="inline-flex items-center gap-1.5"><MapPin className="h-3.5 w-3.5" />{event.location}</span>}
                     </div>
                     <p className="mt-3 text-[11px] text-muted-foreground">Scheduled by {event.createdBy?.name || "Program team"}</p>

@@ -224,21 +224,12 @@ export default function StudentProfileSettingsPage({ params }: { params: { orgSl
               disabled
               className="bg-muted text-muted-foreground cursor-not-allowed"
             />
-            <div>
-              <label className="text-xs font-medium text-foreground block mb-1.5">Timezone</label>
-              <select
-                className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs"
-                value={timezone}
-                onChange={(e) => setTimezone(e.target.value)}
-              >
-                <option value="UTC">UTC (Coordinated Universal Time)</option>
-                <option value="America/New_York">America/New_York (Eastern Time)</option>
-                <option value="America/Los_Angeles">America/Los_Angeles (Pacific Time)</option>
-                <option value="Europe/London">Europe/London (GMT/BST)</option>
-                <option value="Europe/Madrid">Europe/Madrid (CET)</option>
-                <option value="Asia/Kolkata">Asia/Kolkata (IST)</option>
-              </select>
-            </div>
+            <Input
+              label="Timezone"
+              value="IST (Asia/Kolkata)"
+              disabled
+              className="bg-muted text-muted-foreground cursor-not-allowed"
+            />
             <div className="flex justify-end pt-2">
               <Button type="submit" size="sm" loading={savingProfile}>
                 Save Profile

@@ -6,7 +6,7 @@ import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ActivityTimeline } from "@/components/ui/activity-timeline";
 import { getMentorAnalytics } from "@/features/analytics/analytics-service";
-import { getDateKeyInTimeZone } from "@/lib/timezone";
+import { APP_TIMEZONE, getDateKeyInTimeZone } from "@/lib/timezone";
 import {
   Users,
   FileText,
@@ -45,7 +45,7 @@ export default async function MentorDashboardPage({ params }: { params: { orgSlu
     select: { cohortId: true },
   });
   const mentorCohortIds = cohortMentors.map((row) => row.cohortId);
-  const todayKey = getDateKeyInTimeZone(new Date(), org.timezone || "UTC");
+  const todayKey = getDateKeyInTimeZone(new Date(), APP_TIMEZONE);
   const today = new Date(`${todayKey}T00:00:00.000Z`);
 
   const activeEnrollments = await prisma.cohortEnrollment.findMany({

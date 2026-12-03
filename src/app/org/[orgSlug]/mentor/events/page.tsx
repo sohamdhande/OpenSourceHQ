@@ -2,6 +2,7 @@ import React from "react";
 import prisma from "@/lib/db";
 import { getSession } from "@/server/auth/session";
 import { MentorEventsClient } from "./mentor-events-client";
+import { APP_TIMEZONE } from "@/lib/timezone";
 
 export default async function MentorEventsPage({ params }: { params: { orgSlug: string } }) {
   const session = await getSession();
@@ -114,7 +115,7 @@ export default async function MentorEventsPage({ params }: { params: { orgSlug: 
   return (
     <MentorEventsClient
       orgId={org.id}
-      organizationTimezone={org.timezone || "UTC"}
+      organizationTimezone={APP_TIMEZONE}
       events={events}
       cohorts={cohorts}
       mentees={mentees}

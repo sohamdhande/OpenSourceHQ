@@ -1,6 +1,6 @@
 "use client";
 import { formatDateTime } from "@/lib/date";
-import { getDateKeyInTimeZone } from "@/lib/timezone";
+import { APP_TIMEZONE, getDateKeyInTimeZone } from "@/lib/timezone";
 
 import React, { useCallback, useState, useEffect } from "react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
@@ -120,7 +120,7 @@ export default function StudentDailyLogPage({ params }: { params: { orgSlug: str
           const data = await response.json();
           if (!response.ok || !data.user) throw new Error("Your organization session could not be verified.");
           if (!cancelled) {
-            const timezone = data.user.activeOrgTimezone || "UTC";
+            const timezone = APP_TIMEZONE;
             setOrganizationTimezone(timezone);
             setReportDate(getDateKeyInTimeZone(new Date(), timezone));
           }

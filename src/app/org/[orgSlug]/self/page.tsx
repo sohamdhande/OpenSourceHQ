@@ -3,7 +3,7 @@ import Link from "next/link";
 import prisma from "@/lib/db";
 import { getSession } from "@/server/auth/session";
 import { formatDate, formatDateTime } from "@/lib/date";
-import { computeReportingStreak, getDateKeyInTimeZone } from "@/lib/timezone";
+import { APP_TIMEZONE, computeReportingStreak, getDateKeyInTimeZone } from "@/lib/timezone";
 import { ActivityTimeline } from "@/components/ui/activity-timeline";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -30,7 +30,7 @@ export default async function SelfTrackingDashboardPage({ params }: { params: { 
   });
   if (!org) return null;
 
-  const todayKey = getDateKeyInTimeZone(new Date(), org.timezone || "UTC");
+  const todayKey = getDateKeyInTimeZone(new Date(), APP_TIMEZONE);
   const today = new Date(`${todayKey}T00:00:00.000Z`);
 
   const [todaysReport, pastReports, githubAccount, selectedRepositories, personalTasks, openBlockers] =

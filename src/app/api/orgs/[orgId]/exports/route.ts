@@ -154,10 +154,10 @@ export async function GET(
             email: true,
             _count: {
               select: {
-                dailyReports: true,
-                assignedTasks: true,
-                blockersRaised: true,
-                menteeMilestones: true,
+                dailyReports: { where: { organizationId: orgId, isSelfTracked: false } },
+                assignedTasks: { where: { task: { organizationId: orgId, isSelfTracked: false, archivedAt: null } } },
+                blockersRaised: { where: { organizationId: orgId, isSelfTracked: false } },
+                menteeMilestones: { where: { milestone: { learningPath: { organizationId: orgId } } } },
               },
             },
           },

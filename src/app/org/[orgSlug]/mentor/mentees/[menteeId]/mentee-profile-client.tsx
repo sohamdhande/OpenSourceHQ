@@ -3,6 +3,7 @@
 import React, { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { formatDate, formatDateTime } from "@/lib/date";
+import { APP_TIMEZONE_LABEL } from "@/lib/timezone";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -425,7 +426,7 @@ export function MenteeProfileClient({
                   <span>{mentee.email}</span>
                 </button>
                 <span>•</span>
-                <span>Timezone: {mentee.timezone || "UTC"}</span>
+                <span>Timezone: {APP_TIMEZONE_LABEL}</span>
                 <span>•</span>
                 <span>Enrolled: {formatDate(mentee.createdAt)}</span>
               </div>
@@ -712,7 +713,7 @@ export function MenteeProfileClient({
                 <div className="divide-y divide-border/60 font-mono text-[11px] pt-1">
                   <div className="py-1.5 flex justify-between">
                     <span className="text-muted-foreground">Timezone:</span>
-                    <span className="text-foreground font-semibold">{mentee.timezone || "UTC"}</span>
+                    <span className="text-foreground font-semibold">{APP_TIMEZONE_LABEL}</span>
                   </div>
                   <div className="py-1.5 flex justify-between">
                     <span className="text-muted-foreground">Account Status:</span>

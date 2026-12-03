@@ -1,4 +1,3 @@
-import { formatDate } from "@/lib/date";
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/server/auth/session";
 import prisma from "@/lib/db";
@@ -7,6 +6,7 @@ import { logAudit } from "@/lib/audit";
 import { canViewMentee } from "@/server/authorization/policies";
 import { notifyMenteesOfEventScheduledEmail } from "@/lib/email/evaluation-mailer";
 import { createGoogleCalendarEvent } from "@/features/integrations/google-calendar-service";
+import { APP_TIMEZONE, formatDateTimeInTimeZone } from "@/lib/timezone";
 
 export async function GET(req: NextRequest) {
   const session = await getSession();
@@ -74,11 +74,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: { code: "COHORT_REQUIRED", message: "Mentor-created events must target one of your assigned cohorts" } }, { status: 400 });
     }
 
-    const organization = await prisma.organization.findUnique({ where: { id: organizationId }, select: { slug: true, timezone: true } });
+    const organization = await prisma.organization.findUnique({ where: { id: organizationId }, select: { slug: true } });
     if (!organization) return NextResponse.json({ error: { code: "NOT_FOUND", message: "Organization not found" } }, { status: 404 });
-    const timezone = parsed.data.timezone || organization.timezone || "UTC";
-    try { new Intl.DateTimeFormat("en-US", { timeZone: timezone }); }
-    catch { return NextResponse.json({ error: { code: "INVALID_TIMEZONE", message: "The event timezone is not a valid IANA timezone." } }, { status: 400 }); }
+    const timezone = APP_TIMEZONE;
     if (targetMenteeId) {
       const targetMembership = await prisma.organizationMembership.findUnique({
         where: { organizationId_userId: { organizationId, userId: targetMenteeId } },
@@ -135,7 +133,7 @@ export async function POST(req: NextRequest) {
     if (recipients.length) {
       await prisma.notification.createMany({ data: recipients.map(({ id: userId }) => ({
         organizationId, userId, type: "EVENT_SCHEDULED", title: `New Event: ${title}`,
-        body: `Scheduled for ${formatDate(start)}. Check details and RSVP.`, targetUrl: `/org/${organization.slug}/student/events`,
+        body: `Scheduled for ${formatDateTimeInTimeZone(start, APP_TIMEZONE)}. Check details and RSVP.`, targetUrl: `/org/${organization.slug}/student/events`,
       })) });
       notifyMenteesOfEventScheduledEmail({
         organizationId,

@@ -213,7 +213,7 @@ model User {
   emailVerifiedAt DateTime?
   passwordHash    String?
   imageUrl        String?
-  timezone         String       @default("UTC")
+  timezone         String       @default("Asia/Kolkata")
   status           UserStatus   @default(ACTIVE)
   sessionRevokedAt DateTime?
   createdAt        DateTime     @default(now())
@@ -273,7 +273,7 @@ model Organization {
   slug        String    @unique
   description String?
   logoUrl     String?
-  timezone    String    @default("UTC")
+  timezone    String    @default("Asia/Kolkata")
   settings    Json      @default("{}")
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
@@ -349,7 +349,7 @@ model Cohort {
   description    String?
   startDate      DateTime
   endDate        DateTime
-  timezone       String       @default("UTC")
+  timezone       String       @default("Asia/Kolkata")
   status         CohortStatus @default(ACTIVE)
   createdById    String
   createdAt      DateTime     @default(now())
@@ -877,7 +877,7 @@ model Event {
   description    String?
   startsAt       DateTime
   endsAt         DateTime
-  timezone       String   @default("UTC")
+  timezone       String   @default("Asia/Kolkata")
   meetingUrl             String?
   location               String?
   googleCalendarEventId  String?

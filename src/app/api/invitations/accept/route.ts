@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import prisma from "@/lib/db";
 import { createSessionCookie, getSession } from "@/server/auth/session";
 import { acceptInvitation } from "@/features/organizations/orgs-service";
+import { APP_TIMEZONE } from "@/lib/timezone";
 
 const AcceptInviteSchema = z.object({
   token: z.string().min(8).max(256),
@@ -25,7 +26,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { token, name, timezone, password } = parsed.data;
+    const { token, name, password } = parsed.data;
 
     if (session) {
       const membership = await acceptInvitation(token, session.id);
@@ -71,7 +72,7 @@ export async function POST(req: NextRequest) {
         data: {
           email: normalizedEmail,
           name,
-          timezone: timezone || invitation.organization.timezone || "UTC",
+          timezone: APP_TIMEZONE,
           passwordHash,
           emailVerifiedAt: new Date(),
           status: "ACTIVE",
@@ -107,7 +108,7 @@ export async function POST(req: NextRequest) {
           data: {
             passwordHash,
             ...(name ? { name } : {}),
-            ...(timezone ? { timezone } : {}),
+            timezone: APP_TIMEZONE,
             emailVerifiedAt: new Date(),
           },
         });

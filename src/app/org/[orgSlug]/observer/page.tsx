@@ -3,7 +3,7 @@ import prisma from "@/lib/db";
 import { getSession } from "@/server/auth/session";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { formatDateTimeInTimeZone } from "@/lib/timezone";
+import { APP_TIMEZONE, formatDateTimeInTimeZone } from "@/lib/timezone";
 import { CalendarDays, ClipboardList, GraduationCap, Layers3, Megaphone, Users } from "lucide-react";
 
 export default async function ObserverOverviewPage({ params }: { params: { orgSlug: string } }) {
@@ -52,13 +52,13 @@ export default async function ObserverOverviewPage({ params }: { params: { orgSl
         <Card>
           <CardHeader><CardTitle className="flex items-center gap-2 text-base"><CalendarDays className="h-4 w-4" /> Upcoming organization events</CardTitle></CardHeader>
           <CardContent className="space-y-3">
-            {upcomingEvents.length ? upcomingEvents.map((event) => <div key={event.id} className="flex items-start justify-between gap-4 border-b border-border/70 pb-3 last:border-0 last:pb-0"><div><p className="text-sm font-medium">{event.title}</p><p className="mt-1 text-xs text-muted-foreground">{formatDateTimeInTimeZone(event.startsAt, event.timezone || organization.timezone || "UTC")} – {formatDateTimeInTimeZone(event.endsAt, event.timezone || organization.timezone || "UTC")}</p><p className="mt-1 text-xs text-muted-foreground">{event.location || "Online / location not specified"}</p></div>{event.meetingUrl ? <a href={event.meetingUrl} target="_blank" rel="noreferrer" className="text-xs text-primary hover:underline">Join</a> : null}</div>) : <p className="text-sm text-muted-foreground">No upcoming organization-wide events.</p>}
+            {upcomingEvents.length ? upcomingEvents.map((event) => <div key={event.id} className="flex items-start justify-between gap-4 border-b border-border/70 pb-3 last:border-0 last:pb-0"><div><p className="text-sm font-medium">{event.title}</p><p className="mt-1 text-xs text-muted-foreground">{formatDateTimeInTimeZone(event.startsAt, APP_TIMEZONE)} – {formatDateTimeInTimeZone(event.endsAt, APP_TIMEZONE)}</p><p className="mt-1 text-xs text-muted-foreground">{event.location || "Online / location not specified"}</p></div>{event.meetingUrl ? <a href={event.meetingUrl} target="_blank" rel="noreferrer" className="text-xs text-primary hover:underline">Join</a> : null}</div>) : <p className="text-sm text-muted-foreground">No upcoming organization-wide events.</p>}
           </CardContent>
         </Card>
         <Card>
           <CardHeader><CardTitle className="flex items-center gap-2 text-base"><Megaphone className="h-4 w-4" /> Organization announcements</CardTitle></CardHeader>
           <CardContent className="space-y-3">
-            {announcements.length ? announcements.map((item) => <div key={item.id} className="border-b border-border/70 pb-3 last:border-0 last:pb-0"><div className="flex items-center gap-2"><p className="text-sm font-medium">{item.title}</p>{item.isPinned ? <Badge variant="secondary">Pinned</Badge> : null}</div><p className="mt-1 text-xs leading-5 text-muted-foreground">{item.body}</p><p className="mt-1 text-[11px] text-muted-foreground">{item.author.name} · {formatDateTimeInTimeZone(item.publishedAt, organization.timezone || "UTC")}</p></div>) : <p className="text-sm text-muted-foreground">No organization-wide announcements have been published.</p>}
+            {announcements.length ? announcements.map((item) => <div key={item.id} className="border-b border-border/70 pb-3 last:border-0 last:pb-0"><div className="flex items-center gap-2"><p className="text-sm font-medium">{item.title}</p>{item.isPinned ? <Badge variant="secondary">Pinned</Badge> : null}</div><p className="mt-1 text-xs leading-5 text-muted-foreground">{item.body}</p><p className="mt-1 text-[11px] text-muted-foreground">{item.author.name} · {formatDateTimeInTimeZone(item.publishedAt, APP_TIMEZONE)}</p></div>) : <p className="text-sm text-muted-foreground">No organization-wide announcements have been published.</p>}
           </CardContent>
         </Card>
       </section>

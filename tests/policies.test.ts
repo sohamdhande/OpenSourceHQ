@@ -3,6 +3,7 @@ import prisma from "@/lib/db";
 import {
   canManageOrganization,
   canManageCohort,
+  canViewMentee,
   canViewReport,
   canReviewReport,
 } from "@/server/authorization/policies";
@@ -178,6 +179,61 @@ describe("Authorization Policies & Multi-Tenant Isolation", () => {
     const fakeOrgId = "non-existent-or-other-tenant-id";
     const allowed = await canManageOrganization(session, fakeOrgId);
     expect(allowed).toBe(false);
+  });
+
+  it("Mentee CANNOT view a mentee in a different cohort via canViewMentee", async () => {
+    const suffix = Date.now().toString();
+    const otherUser = await prisma.user.create({
+      data: {
+        email: `isolated-mentee-${suffix}@example.test`,
+        name: "Isolated Mentee",
+        status: UserStatus.ACTIVE,
+      },
+    });
+    const otherCohort = await prisma.cohort.create({
+      data: {
+        organizationId: org.id,
+        createdById: orgAdminUser.id,
+        name: `Isolated Cohort ${suffix}`,
+        slug: `isolated-cohort-${suffix}`,
+        status: "ACTIVE",
+        startDate: new Date(),
+        endDate: new Date(Date.now() + 86400000),
+      },
+    });
+
+    try {
+      await prisma.organizationMembership.create({
+        data: {
+          organizationId: org.id,
+          userId: otherUser.id,
+          role: OrgRole.MENTEE,
+          status: "ACTIVE",
+        },
+      });
+      await prisma.cohortEnrollment.create({
+        data: {
+          cohortId: otherCohort.id,
+          menteeId: otherUser.id,
+          status: "ACTIVE",
+        },
+      });
+
+      const menteeASession = {
+        id: menteeAUser.id,
+        name: menteeAUser.name,
+        email: menteeAUser.email,
+        timezone: "Asia/Kolkata",
+        status: UserStatus.ACTIVE,
+        isPlatformSuperAdmin: false,
+      };
+
+      expect(await canViewMentee(menteeASession, otherUser.id, org.id)).toBe(false);
+      expect(await canViewMentee(menteeASession, menteeBUser.id, org.id)).toBe(true);
+    } finally {
+      await prisma.cohort.delete({ where: { id: otherCohort.id } }).catch(() => {});
+      await prisma.user.delete({ where: { id: otherUser.id } }).catch(() => {});
+    }
   });
 });
 

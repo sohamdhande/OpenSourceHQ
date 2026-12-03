@@ -1,6 +1,6 @@
 import prisma from "@/lib/db";
 import { sendGmailMessage } from "@/features/integrations/gmail-service";
-import { formatDate } from "@/lib/date";
+import { APP_TIMEZONE, formatDateTimeInTimeZone } from "@/lib/timezone";
 
 export function escapeHtml(value: string): string {
   return value
@@ -156,7 +156,7 @@ export async function notifyMenteeOfReportReviewEmail(params: {
   decision: "REVIEWED" | "CHANGES_REQUESTED";
   comment: string;
 }) {
-  const dateLabel = formatDate(params.reportDate);
+  const dateLabel = formatDateTimeInTimeZone(params.reportDate, APP_TIMEZONE);
   const isReviewed = params.decision === "REVIEWED";
   await sendEvaluationEmail({
     organizationId: params.organizationId,
@@ -182,7 +182,7 @@ export async function notifyMenteesOfTaskAssignedEmail(params: {
   priority: string;
   dueAt?: Date | null;
 }) {
-  const dueLine = params.dueAt ? `\nDue: ${formatDate(params.dueAt)}` : "";
+  const dueLine = params.dueAt ? `\nDue: ${formatDateTimeInTimeZone(params.dueAt, APP_TIMEZONE)}` : "";
   await Promise.allSettled(
     params.menteeIds.map((menteeId) =>
       sendEvaluationEmail({
@@ -212,7 +212,7 @@ export async function notifyMenteesOfEventScheduledEmail(params: {
   meetingUrl?: string | null;
 }) {
   const details = [
-    `When: ${params.startsAt.toUTCString()} – ${params.endsAt.toUTCString()}`,
+    `When: ${formatDateTimeInTimeZone(params.startsAt, APP_TIMEZONE)} – ${formatDateTimeInTimeZone(params.endsAt, APP_TIMEZONE)}`,
     params.location ? `Location: ${params.location}` : null,
     params.meetingUrl ? `Meeting Link: ${params.meetingUrl}` : null,
     params.description ? `\n${params.description}` : null,

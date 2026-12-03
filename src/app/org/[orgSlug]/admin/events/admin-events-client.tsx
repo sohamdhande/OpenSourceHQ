@@ -1,5 +1,5 @@
 "use client";
-import { formatDateTimeInTimeZone, localDateTimeToUtcISOString } from "@/lib/timezone";
+import { APP_TIMEZONE, APP_TIMEZONE_LABEL, formatDateTimeInTimeZone, localDateTimeToUtcISOString } from "@/lib/timezone";
 
 import React, { useState } from "react";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
@@ -196,7 +196,7 @@ export function AdminEventsClient({
                     </Badge>
                   </div>
                   <Badge variant="secondary" className="text-[10px] font-mono">
-                    {formatDateTimeInTimeZone(ev.startsAt, ev.timezone || organizationTimezone)}
+                    {formatDateTimeInTimeZone(ev.startsAt, APP_TIMEZONE)}
                   </Badge>
                 </div>
                 {ev.description && (
@@ -205,7 +205,7 @@ export function AdminEventsClient({
               </CardHeader>
               <CardContent className="space-y-3 text-xs border-t border-border pt-3">
                 <div className="flex flex-wrap items-center gap-4 text-muted-foreground">
-                  <span>Ends: <strong className="text-foreground">{formatDateTimeInTimeZone(ev.endsAt, ev.timezone || organizationTimezone)}</strong></span>
+                  <span>Ends: <strong className="text-foreground">{formatDateTimeInTimeZone(ev.endsAt, APP_TIMEZONE)}</strong></span>
                   <span>Host: <strong className="text-foreground">{ev.createdBy.name}</strong></span>
                   {ev.meetingUrl && (
                     <a
@@ -269,7 +269,7 @@ export function AdminEventsClient({
             </CardHeader>
             <CardContent className="p-4">
               <form onSubmit={handleCreateEvent} className="space-y-3 text-xs">
-                <p className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">Times are entered and displayed in the organization timezone: <strong className="text-foreground">{organizationTimezone}</strong>.</p>
+                <p className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">Times are entered and displayed in <strong className="text-foreground">{APP_TIMEZONE_LABEL}</strong>.</p>
                 {eventFormError && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive">{eventFormError}</p>}
                 <Input
                   label="Event Title"

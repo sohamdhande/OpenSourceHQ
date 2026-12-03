@@ -82,7 +82,7 @@ export function AdminCohortsClient({
   const [createDescription, setCreateDescription] = useState("");
   const [createStartDate, setCreateStartDate] = useState("");
   const [createEndDate, setCreateEndDate] = useState("");
-  const [createTimezone, setCreateTimezone] = useState("UTC");
+  const [createTimezone, setCreateTimezone] = useState("Asia/Kolkata");
   const [createMentorIds, setCreateMentorIds] = useState<string[]>([]);
   const [createMenteeIds, setCreateMenteeIds] = useState<string[]>([]);
   const [createRepositoryIds, setCreateRepositoryIds] = useState<string[]>([]);
@@ -94,7 +94,7 @@ export function AdminCohortsClient({
   const [editStatus, setEditStatus] = useState("ACTIVE");
   const [editStartDate, setEditStartDate] = useState("");
   const [editEndDate, setEditEndDate] = useState("");
-  const [editTimezone, setEditTimezone] = useState("UTC");
+  const [editTimezone, setEditTimezone] = useState("Asia/Kolkata");
   const [editMentorIds, setEditMentorIds] = useState<string[]>([]);
   const [editMenteeIds, setEditMenteeIds] = useState<string[]>([]);
   const [editRepositoryIds, setEditRepositoryIds] = useState<string[]>([]);
@@ -127,7 +127,7 @@ export function AdminCohortsClient({
     setEditStatus(cohort.status);
     setEditStartDate(cohort.startDate.split("T")[0]);
     setEditEndDate(cohort.endDate.split("T")[0]);
-    setEditTimezone(cohort.timezone || "UTC");
+    setEditTimezone("Asia/Kolkata");
     setEditMentorIds(cohort.mentors.map((m) => m.mentorId));
     setEditMenteeIds(cohort.enrollments.map((e) => e.menteeId));
     setEditRepositoryIds(
@@ -691,10 +691,9 @@ export function AdminCohortsClient({
 
                     <Input
                       label="Operating Timezone"
-                      value={editTimezone}
-                      onChange={(e) => setEditTimezone(e.target.value)}
-                      placeholder="UTC or America/New_York"
-                      required
+                      value="IST (Asia/Kolkata)"
+                      disabled
+                      className="bg-muted text-muted-foreground cursor-not-allowed"
                     />
                   </div>
                 )}
@@ -1092,10 +1091,9 @@ export function AdminCohortsClient({
 
                 <Input
                   label="Timezone"
-                  value={createTimezone}
-                  onChange={(e) => setCreateTimezone(e.target.value)}
-                  placeholder="UTC"
-                  required
+                  value="IST (Asia/Kolkata)"
+                  disabled
+                  className="bg-muted text-muted-foreground cursor-not-allowed"
                 />
 
                 {/* Initial Mentor Assignment */}

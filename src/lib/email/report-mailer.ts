@@ -1,6 +1,6 @@
 import prisma from "@/lib/db";
 import { sendEmailAsUser } from "@/features/integrations/user-gmail-service";
-import { formatDate } from "@/lib/date";
+import { APP_TIMEZONE, formatDateTimeInTimeZone } from "@/lib/timezone";
 import { escapeHtml, renderEmailCard } from "./evaluation-mailer";
 
 export async function notifyCohortMentorsOfDailyReport(params: {
@@ -34,7 +34,7 @@ export async function notifyCohortMentorsOfDailyReport(params: {
   ]);
   if (!org || cohortMentors.length === 0) return;
 
-  const dateLabel = formatDate(params.reportDate);
+  const dateLabel = formatDateTimeInTimeZone(params.reportDate, APP_TIMEZONE);
   const actionLabel = params.status === "RESUBMITTED" ? "resubmitted" : "submitted";
   const targetUrl = `/org/${org.slug}/mentor/reports`;
 

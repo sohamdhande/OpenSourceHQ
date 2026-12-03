@@ -1,4 +1,4 @@
-import { formatDate } from "@/lib/date";
+import { APP_TIMEZONE, formatDateTimeInTimeZone } from "@/lib/timezone";
 import { notifyCohortMentorsOfDailyReport } from "@/lib/email/report-mailer";
 import { notifyMenteeOfReportReviewEmail } from "@/lib/email/evaluation-mailer";
 import prisma from "@/lib/db";
@@ -294,7 +294,7 @@ export async function reviewDailyReport(
       userId: result.report.menteeId,
       type: "REPORT_REVIEWED",
       title: decision === "REVIEWED" ? "Report Reviewed" : "Changes Requested on Report",
-      body: `${user.name} reviewed your report for ${formatDate(result.report.reportDate)}: "${comment.trim().substring(0, 80)}"`,
+      body: `${user.name} reviewed your report for ${formatDateTimeInTimeZone(result.report.reportDate, APP_TIMEZONE)}: "${comment.trim().substring(0, 80)}"`,
       targetUrl: `/org/${result.report.organization.slug}/student/reports`,
     },
   });

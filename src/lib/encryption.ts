@@ -4,13 +4,20 @@ const ALGORITHM = "aes-256-gcm";
 const IV_LENGTH = 12;
 const TAG_LENGTH = 16;
 
+let cachedSecret: string | null = null;
+let cachedKey: Buffer | null = null;
+
 function getKey(): Buffer {
   const secret = process.env.APP_ENCRYPTION_KEY;
   if (process.env.NODE_ENV === "production" && (!secret || secret.length < 32)) {
     throw new Error("APP_ENCRYPTION_KEY must be configured with at least 32 characters in production.");
   }
   const effectiveSecret = secret || "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
-  return crypto.scryptSync(effectiveSecret, "opensourcehq-salt", 32);
+  if (!cachedKey || cachedSecret !== effectiveSecret) {
+    cachedKey = crypto.scryptSync(effectiveSecret, "opensourcehq-salt", 32);
+    cachedSecret = effectiveSecret;
+  }
+  return cachedKey;
 }
 
 /**

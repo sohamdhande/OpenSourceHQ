@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
 import { formatDate, formatDateTime } from "@/lib/date";
-import { computeReportingStreak, getDateKeyInTimeZone } from "@/lib/timezone";
+import { APP_TIMEZONE, computeReportingStreak, getDateKeyInTimeZone } from "@/lib/timezone";
 import {
   FileText,
   CheckSquare,
@@ -54,7 +54,7 @@ export default async function StudentDashboardPage({ params }: { params: { orgSl
   };
 
   // 1. Today's report check
-  const todayKey = getDateKeyInTimeZone(new Date(), org.timezone || "UTC");
+  const todayKey = getDateKeyInTimeZone(new Date(), APP_TIMEZONE);
   const today = new Date(`${todayKey}T00:00:00.000Z`);
 
   const todaysReports = await prisma.dailyReport.findMany({

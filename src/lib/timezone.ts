@@ -1,3 +1,6 @@
+export const APP_TIMEZONE = "Asia/Kolkata";
+export const APP_TIMEZONE_LABEL = "IST (Asia/Kolkata)";
+
 /** Return a calendar date key in an IANA timezone, independent of the host locale. */
 export function getDateKeyInTimeZone(input: Date, timeZone: string): string {
   const parts = new Intl.DateTimeFormat("en-CA", {

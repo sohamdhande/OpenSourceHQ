@@ -3,6 +3,7 @@ import { getSession } from "@/server/auth/session";
 import prisma from "@/lib/db";
 import bcrypt from "bcryptjs";
 import { ProfileUpdateSchema, PasswordChangeSchema } from "@/lib/schemas";
+import { APP_TIMEZONE } from "@/lib/timezone";
 
 export async function GET() {
   const session = await getSession();
@@ -97,7 +98,7 @@ export async function PATCH(req: NextRequest) {
     where: { id: session.id },
     data: {
       name: parsedProfile.data.name,
-      timezone: parsedProfile.data.timezone,
+      timezone: APP_TIMEZONE,
     },
   });
 

@@ -109,8 +109,12 @@ export async function canViewMentee(
     where: {
       organizationId,
       status: "ACTIVE",
-      ...(viewerMembership.role === OrgRole.MENTOR ? { mentors: { some: { mentorId: user.id } } } : { enrollments: { some: { menteeId: user.id, status: "ACTIVE" } } }),
-      enrollments: { some: { menteeId: menteeUserId, status: "ACTIVE" } },
+      AND: [
+        viewerMembership.role === OrgRole.MENTOR
+          ? { mentors: { some: { mentorId: user.id } } }
+          : { enrollments: { some: { menteeId: user.id, status: "ACTIVE" } } },
+        { enrollments: { some: { menteeId: menteeUserId, status: "ACTIVE" } } },
+      ],
     },
     select: { id: true },
   });

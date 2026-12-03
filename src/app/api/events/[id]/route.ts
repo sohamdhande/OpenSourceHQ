@@ -70,7 +70,7 @@ export async function PATCH(
     if (event.googleCalendarEventId) {
       updateGoogleCalendarEvent({
         orgId: event.organizationId,
-        organizerUserId: session.id,
+        organizerUserId: event.createdById,
         calendarEventId: event.googleCalendarEventId,
         meetingUrl: updated.meetingUrl,
         location: updated.location,
