@@ -4,6 +4,7 @@ import prisma from "@/lib/db";
 import { getSession } from "@/server/auth/session";
 import { logAudit } from "@/lib/audit";
 import { httpUrlSchema } from "@/lib/schemas";
+import { updateGoogleCalendarEvent } from "@/features/integrations/google-calendar-service";
 
 const UpdateEventSchema = z.object({
   meetingUrl: httpUrlSchema.optional().nullable().or(z.literal("")),
@@ -65,6 +66,16 @@ export async function PATCH(
         ...(parsed.data.location !== undefined ? { location: parsed.data.location || null } : {}),
       },
     });
+
+    if (event.googleCalendarEventId) {
+      updateGoogleCalendarEvent({
+        orgId: event.organizationId,
+        organizerUserId: session.id,
+        calendarEventId: event.googleCalendarEventId,
+        meetingUrl: updated.meetingUrl,
+        location: updated.location,
+      }).catch((err) => console.error("Failed to sync Google Calendar update:", err));
+    }
 
     await logAudit({
       organizationId: event.organizationId,

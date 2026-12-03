@@ -6,6 +6,7 @@ import { EventCreateSchema } from "@/lib/schemas";
 import { logAudit } from "@/lib/audit";
 import { canViewMentee } from "@/server/authorization/policies";
 import { notifyMenteesOfEventScheduledEmail } from "@/lib/email/evaluation-mailer";
+import { createGoogleCalendarEvent } from "@/features/integrations/google-calendar-service";
 
 export async function GET(req: NextRequest) {
   const session = await getSession();
@@ -95,19 +96,50 @@ export async function POST(req: NextRequest) {
       include: { cohort: true },
     });
     const recipients = targetMenteeId
-      ? [{ userId: targetMenteeId }]
-      : await prisma.organizationMembership.findMany({
-          where: { organizationId, role: "MENTEE", status: "ACTIVE", ...(cohortId ? { user: { cohortEnrollments: { some: { cohortId, status: "ACTIVE" } } } } : {}) },
-          select: { userId: true },
-        });
+      ? await prisma.user.findMany({
+          where: { id: targetMenteeId },
+          select: { id: true, email: true },
+        })
+      : (
+          await prisma.organizationMembership.findMany({
+            where: { organizationId, role: "MENTEE", status: "ACTIVE", ...(cohortId ? { user: { cohortEnrollments: { some: { cohortId, status: "ACTIVE" } } } } : {}) },
+            select: { user: { select: { id: true, email: true } } },
+          })
+        ).map((m) => m.user);
+
+    const calendarResult = await createGoogleCalendarEvent({
+      orgId: organizationId,
+      organizerUserId: session.id,
+      organizerEmail: session.email,
+      title,
+      description,
+      startsAt: start,
+      endsAt: end,
+      timezone,
+      meetingUrl: meetingUrl || null,
+      location: location || null,
+      attendeeEmails: recipients.map((r) => r.email),
+    });
+
+    const savedEvent = calendarResult
+      ? await prisma.event.update({
+          where: { id: event.id },
+          data: {
+            googleCalendarEventId: calendarResult.id,
+            googleCalendarHtmlLink: calendarResult.htmlLink,
+          },
+          include: { cohort: true },
+        })
+      : event;
+
     if (recipients.length) {
-      await prisma.notification.createMany({ data: recipients.map(({ userId }) => ({
+      await prisma.notification.createMany({ data: recipients.map(({ id: userId }) => ({
         organizationId, userId, type: "EVENT_SCHEDULED", title: `New Event: ${title}`,
         body: `Scheduled for ${formatDate(start)}. Check details and RSVP.`, targetUrl: `/org/${organization.slug}/student/events`,
       })) });
       notifyMenteesOfEventScheduledEmail({
         organizationId,
-        menteeIds: recipients.map((r) => r.userId),
+        menteeIds: recipients.map((r) => r.id),
         organizerName: session.name,
         title,
         description,
@@ -117,8 +149,8 @@ export async function POST(req: NextRequest) {
         meetingUrl: meetingUrl || null,
       }).catch((err) => console.error("Failed to send event notification email:", err));
     }
-    await logAudit({ organizationId, actorId: session.id, action: "EVENT_CREATED", targetType: "Event", targetId: event.id, metadata: { title, startsAt: start.toISOString(), targetMenteeId: targetMenteeId || null } });
-    return NextResponse.json({ success: true, event });
+    await logAudit({ organizationId, actorId: session.id, action: "EVENT_CREATED", targetType: "Event", targetId: event.id, metadata: { title, startsAt: start.toISOString(), targetMenteeId: targetMenteeId || null, googleCalendarEventId: calendarResult?.id || null } });
+    return NextResponse.json({ success: true, event: savedEvent });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : "Event creation failed";
     return NextResponse.json({ error: { code: "EVENT_CREATE_FAILED", message: msg } }, { status: 400 });

@@ -55,6 +55,7 @@ export function MentorEventsClient({
   const [evEnd, setEvEnd] = useState("");
   const [evLocation, setEvLocation] = useState("");
   const [evMeetingUrl, setEvMeetingUrl] = useState("");
+  const [evDeliveryMode, setEvDeliveryMode] = useState<"online" | "offline">("online");
   const [evSubmitting, setEvSubmitting] = useState(false);
   const [evError, setEvError] = useState<string | null>(null);
 
@@ -77,6 +78,7 @@ export function MentorEventsClient({
     setEvEnd("");
     setEvLocation("");
     setEvMeetingUrl("");
+    setEvDeliveryMode("online");
     setModalMode(mode);
   };
 
@@ -105,8 +107,8 @@ export function MentorEventsClient({
           startsAt: new Date(evStart).toISOString(),
           endsAt: new Date(evEnd).toISOString(),
           timezone: organizationTimezone,
-          location: !isOneOnOne ? evLocation.trim() || undefined : undefined,
-          meetingUrl: evMeetingUrl.trim() || undefined,
+          location: evDeliveryMode === "offline" ? evLocation.trim() || undefined : undefined,
+          meetingUrl: evDeliveryMode === "online" ? evMeetingUrl.trim() || undefined : undefined,
         }),
       });
       const data = await res.json();
@@ -362,16 +364,50 @@ export function MentorEventsClient({
                   <Input type="datetime-local" label="Starts At" value={evStart} onChange={(e) => setEvStart(e.target.value)} required />
                   <Input type="datetime-local" label="Ends At" value={evEnd} onChange={(e) => setEvEnd(e.target.value)} required />
                 </div>
-                <Input
-                  type="url"
-                  label="Meeting Link (Mentor Provided)"
-                  placeholder="https://meet.google.com/..."
-                  value={evMeetingUrl}
-                  onChange={(e) => setEvMeetingUrl(e.target.value)}
-                  required={modalMode === "oneOnOne"}
-                />
-                {modalMode === "cohort" && (
-                  <Input label="Location (Optional)" placeholder="Remote / Lab 204" value={evLocation} onChange={(e) => setEvLocation(e.target.value)} />
+                <div>
+                  <label className="font-medium block mb-1">Mode</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setEvDeliveryMode("online")}
+                      className={`rounded border px-3 py-1.5 text-xs font-medium transition-colors ${
+                        evDeliveryMode === "online"
+                          ? "border-primary bg-primary/10 text-primary"
+                          : "border-input bg-background text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      Online
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEvDeliveryMode("offline")}
+                      className={`rounded border px-3 py-1.5 text-xs font-medium transition-colors ${
+                        evDeliveryMode === "offline"
+                          ? "border-primary bg-primary/10 text-primary"
+                          : "border-input bg-background text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      Offline
+                    </button>
+                  </div>
+                </div>
+                {evDeliveryMode === "online" ? (
+                  <Input
+                    type="url"
+                    label="Meeting Link"
+                    placeholder="https://meet.google.com/..."
+                    value={evMeetingUrl}
+                    onChange={(e) => setEvMeetingUrl(e.target.value)}
+                    required
+                  />
+                ) : (
+                  <Input
+                    label="Venue"
+                    placeholder="e.g., Lab 204 / Seminar Hall"
+                    value={evLocation}
+                    onChange={(e) => setEvLocation(e.target.value)}
+                    required
+                  />
                 )}
                 <Textarea label="Agenda / Description (Optional)" value={evDesc} onChange={(e) => setEvDesc(e.target.value)} rows={2} />
                 <div className="flex justify-end gap-2 pt-2 border-t border-border">

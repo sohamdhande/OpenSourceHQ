@@ -6,6 +6,7 @@ import {
   getGoogleOAuthClientConfig,
   getGmailAccessToken,
 } from "../src/features/integrations/gmail-service";
+import { createGoogleCalendarEvent } from "../src/features/integrations/google-calendar-service";
 import prisma from "../src/lib/db";
 import { encryptToken, decryptToken } from "../src/lib/encryption";
 import fs from "fs";
@@ -44,6 +45,7 @@ describe("Gmail OAuth Integration & Security", () => {
     expect(scope).toContain("openid");
     expect(scope).toContain("email");
     expect(scope).toContain("https://www.googleapis.com/auth/gmail.send");
+    expect(scope).toContain("https://www.googleapis.com/auth/calendar.events");
   });
 
   it("4. requests offline access and consent prompt for refresh token handling", () => {
@@ -131,6 +133,59 @@ describe("Gmail OAuth Integration & Security", () => {
         },
       })
     );
+    vi.restoreAllMocks();
+  });
+
+  it("9. creates Google Calendar event with sendUpdates=all and deduped attendees", async () => {
+    const cipher = encryptToken("1//valid_cal_token");
+    vi.spyOn(prisma.googleAccount, "findUnique").mockResolvedValueOnce(null);
+    vi.spyOn(prisma.organization, "findUnique")
+      .mockResolvedValueOnce({
+        settings: {
+          gmail: {
+            connected: true,
+            email: "org@example.com",
+            refreshTokenCiphertext: cipher,
+            scope: "openid email https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/calendar.events",
+          },
+        },
+      } as never)
+      .mockResolvedValueOnce({
+        settings: {
+          gmail: {
+            connected: true,
+            email: "org@example.com",
+            refreshTokenCiphertext: cipher,
+            scope: "openid email https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/calendar.events",
+          },
+        },
+      } as never);
+
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response(JSON.stringify({ access_token: "access-123" }), { status: 200 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ id: "cal-evt-1", htmlLink: "https://calendar.google.com/event?eid=1" }), { status: 200 })
+      );
+
+    const result = await createGoogleCalendarEvent({
+      orgId: "org-cal-test",
+      organizerUserId: "mentor-1",
+      organizerEmail: "mentor@example.com",
+      title: "1:1 Check-in",
+      startsAt: new Date("2026-12-05T10:00:00.000Z"),
+      endsAt: new Date("2026-12-05T10:30:00.000Z"),
+      timezone: "Asia/Kolkata",
+      meetingUrl: "https://meet.google.com/abc-defg-hij",
+      attendeeEmails: ["mentee@example.com", "mentor@example.com"],
+    });
+
+    expect(result).toEqual({ id: "cal-evt-1", htmlLink: "https://calendar.google.com/event?eid=1" });
+    const calCall = fetchSpy.mock.calls[1];
+    expect(calCall[0]).toBe("https://www.googleapis.com/calendar/v3/calendars/primary/events?sendUpdates=all");
+    const body = JSON.parse((calCall[1] as RequestInit).body as string);
+    expect(body.attendees).toEqual([{ email: "mentee@example.com" }, { email: "mentor@example.com" }]);
+    expect(body.start.timeZone).toBe("Asia/Kolkata");
     vi.restoreAllMocks();
   });
 });

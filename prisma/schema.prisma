@@ -878,9 +878,11 @@ model Event {
   startsAt       DateTime
   endsAt         DateTime
   timezone       String   @default("UTC")
-  meetingUrl     String?
-  location       String?
-  createdById    String
+  meetingUrl             String?
+  location               String?
+  googleCalendarEventId  String?
+  googleCalendarHtmlLink String?
+  createdById            String
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 

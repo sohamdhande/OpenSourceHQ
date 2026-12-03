@@ -125,11 +125,12 @@ export function generateGoogleOAuthUrl({
 
   const state = signOAuthState(statePayload);
 
-  // Scopes: openid, userinfo.email, and gmail.send
+  // Scopes: openid, userinfo.email, gmail.send, and calendar.events
   const scopes = [
     "openid",
     "https://www.googleapis.com/auth/userinfo.email",
     "https://www.googleapis.com/auth/gmail.send",
+    "https://www.googleapis.com/auth/calendar.events",
   ].join(" ");
 
   const params = new URLSearchParams({

@@ -75,6 +75,7 @@ export function AdminEventsClient({
   const [endsAt, setEndsAt] = useState("");
   const [meetingUrl, setMeetingUrl] = useState("");
   const [location, setLocation] = useState("");
+  const [deliveryMode, setDeliveryMode] = useState<"online" | "offline">("online");
   const [submittingEvent, setSubmittingEvent] = useState(false);
   const [eventFormError, setEventFormError] = useState<string | null>(null);
 
@@ -100,8 +101,8 @@ export function AdminEventsClient({
           startsAt: localDateTimeToUtcISOString(startsAt, organizationTimezone),
           endsAt: localDateTimeToUtcISOString(endsAt, organizationTimezone),
           timezone: organizationTimezone,
-          meetingUrl: meetingUrl.trim() || undefined,
-          location: location.trim() || undefined,
+          meetingUrl: deliveryMode === "online" ? meetingUrl.trim() || undefined : undefined,
+          location: deliveryMode === "offline" ? location.trim() || undefined : undefined,
         }),
       });
 
@@ -317,12 +318,52 @@ export function AdminEventsClient({
                   />
                 </div>
 
-                <Input
-                  label="Meeting URL (Google Meet / Zoom)"
-                  placeholder="https://meet.google.com/xyz-abc-def"
-                  value={meetingUrl}
-                  onChange={(e) => setMeetingUrl(e.target.value)}
-                />
+                <div>
+                  <label className="font-medium text-foreground block mb-1">Mode</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setDeliveryMode("online")}
+                      className={`rounded border px-3 py-1.5 text-xs font-medium transition-colors ${
+                        deliveryMode === "online"
+                          ? "border-primary bg-primary/10 text-primary"
+                          : "border-input bg-background text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      Online
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDeliveryMode("offline")}
+                      className={`rounded border px-3 py-1.5 text-xs font-medium transition-colors ${
+                        deliveryMode === "offline"
+                          ? "border-primary bg-primary/10 text-primary"
+                          : "border-input bg-background text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      Offline
+                    </button>
+                  </div>
+                </div>
+
+                {deliveryMode === "online" ? (
+                  <Input
+                    label="Meeting URL (Google Meet / Zoom)"
+                    type="url"
+                    placeholder="https://meet.google.com/xyz-abc-def"
+                    value={meetingUrl}
+                    onChange={(e) => setMeetingUrl(e.target.value)}
+                    required
+                  />
+                ) : (
+                  <Input
+                    label="Venue"
+                    placeholder="e.g., Lab 204 / Auditorium"
+                    value={location}
+                    onChange={(e) => setLocation(e.target.value)}
+                    required
+                  />
+                )}
 
                 <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
                   <Button

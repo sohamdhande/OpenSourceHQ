@@ -32,15 +32,14 @@ export function renderEmailCard(params: {
       <div style="background-color: #111827; border: 1px solid #1e293b; border-radius: 10px; padding: 16px; font-size: 13px; line-height: 1.6; color: #e2e8f0;">
         ${params.bodyHtml}
       </div>
-      ${
-        params.ctaLabel && params.ctaUrl
-          ? `<div style="text-align: center; margin: 24px 0 8px 0;">
+      ${params.ctaLabel && params.ctaUrl
+      ? `<div style="text-align: center; margin: 24px 0 8px 0;">
               <a href="${params.ctaUrl}" style="display: inline-block; background-color: #0284c7; color: #ffffff; text-decoration: none; padding: 11px 24px; border-radius: 8px; font-size: 13px; font-weight: 600;">
                 ${escapeHtml(params.ctaLabel)}
               </a>
             </div>`
-          : ""
-      }
+      : ""
+    }
       ${params.footerNote ? `<p style="font-size: 12px; color: #64748b; margin-top: 16px;">${escapeHtml(params.footerNote)}</p>` : ""}
     </div>
   `;
@@ -254,10 +253,10 @@ export async function notifyRecipientsOfAnnouncementEmail(params: {
         recipient.role === "ORG_ADMIN"
           ? "/admin"
           : recipient.role === "MENTOR"
-          ? "/mentor"
-          : recipient.role === "OBSERVER"
-          ? "/observer"
-          : "/student";
+            ? "/mentor"
+            : recipient.role === "OBSERVER"
+              ? "/observer"
+              : "/student";
 
       return sendEvaluationEmail({
         organizationId: params.organizationId,

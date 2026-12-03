@@ -172,6 +172,7 @@ export function GmailIntegrationClient({
                   <Badge variant="outline">openid</Badge>
                   <Badge variant="outline">email</Badge>
                   <Badge variant="outline">https://www.googleapis.com/auth/gmail.send</Badge>
+                  <Badge variant="outline">https://www.googleapis.com/auth/calendar.events</Badge>
                 </div>
               </div>
 
@@ -266,7 +267,7 @@ export function GmailIntegrationClient({
             <div>
               <span className="font-semibold text-foreground block mb-1">Requested OAuth Scopes:</span>
               <div className="p-2.5 rounded-md bg-muted/50 border border-border font-mono text-[11px] text-muted-foreground">
-                openid, https://www.googleapis.com/auth/userinfo.email, https://www.googleapis.com/auth/gmail.send
+                openid, https://www.googleapis.com/auth/userinfo.email, https://www.googleapis.com/auth/gmail.send, https://www.googleapis.com/auth/calendar.events
               </div>
             </div>
           </div>
