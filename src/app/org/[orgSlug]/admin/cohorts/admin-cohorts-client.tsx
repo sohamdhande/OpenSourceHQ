@@ -109,6 +109,16 @@ export function AdminCohortsClient({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
 
+  const getMentorCohorts = (mentorId: string, excludeCohortId?: string) =>
+    cohorts
+      .filter((c) => c.id !== excludeCohortId && c.status !== "ARCHIVED" && c.mentors.some((m) => m.mentorId === mentorId))
+      .map((c) => c.name);
+
+  const getMenteeCohorts = (menteeId: string, excludeCohortId?: string) =>
+    cohorts
+      .filter((c) => c.id !== excludeCohortId && c.status !== "ARCHIVED" && c.enrollments.some((e) => e.menteeId === menteeId))
+      .map((c) => c.name);
+
   // Open Edit Modal
   const openEditModal = (cohort: CohortItem) => {
     setEditingCohort(cohort);
@@ -733,6 +743,7 @@ export function AdminCohortsClient({
                       ) : (
                         filteredAvailableMentors.map((mentor) => {
                           const isAssigned = editMentorIds.includes(mentor.id);
+                          const otherCohorts = getMentorCohorts(mentor.id, editingCohort.id);
                           return (
                             <div
                               key={mentor.id}
@@ -761,12 +772,19 @@ export function AdminCohortsClient({
                                 </div>
                               </div>
 
-                              <Badge
-                                variant={isAssigned ? "success" : "secondary"}
-                                className="text-[10px]"
-                              >
-                                {isAssigned ? "Assigned" : "Unassigned"}
-                              </Badge>
+                              <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                                {otherCohorts.length > 0 && (
+                                  <Badge variant="warning" className="text-[10px]">
+                                    Also in: {otherCohorts.join(", ")}
+                                  </Badge>
+                                )}
+                                <Badge
+                                  variant={isAssigned ? "success" : "secondary"}
+                                  className="text-[10px]"
+                                >
+                                  {isAssigned ? "Assigned" : "Unassigned"}
+                                </Badge>
+                              </div>
                             </div>
                           );
                         })
@@ -822,6 +840,7 @@ export function AdminCohortsClient({
                       ) : (
                         filteredAvailableMentees.map((mentee) => {
                           const isEnrolled = editMenteeIds.includes(mentee.id);
+                          const otherCohorts = getMenteeCohorts(mentee.id, editingCohort.id);
                           return (
                             <div
                               key={mentee.id}
@@ -850,12 +869,19 @@ export function AdminCohortsClient({
                                 </div>
                               </div>
 
-                              <Badge
-                                variant={isEnrolled ? "cyan" : "secondary"}
-                                className="text-[10px]"
-                              >
-                                {isEnrolled ? "Enrolled" : "Not Enrolled"}
-                              </Badge>
+                              <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                                {otherCohorts.length > 0 && (
+                                  <Badge variant="warning" className="text-[10px]">
+                                    Also in: {otherCohorts.join(", ")}
+                                  </Badge>
+                                )}
+                                <Badge
+                                  variant={isEnrolled ? "cyan" : "secondary"}
+                                  className="text-[10px]"
+                                >
+                                  {isEnrolled ? "Enrolled" : "Not Enrolled"}
+                                </Badge>
+                              </div>
                             </div>
                           );
                         })
@@ -1080,16 +1106,22 @@ export function AdminCohortsClient({
                   <div className="border border-border/60 rounded-lg p-2 max-h-32 overflow-y-auto space-y-1">
                     {availableMentors.map((m) => {
                       const isSel = createMentorIds.includes(m.id);
+                      const existingCohorts = getMentorCohorts(m.id);
                       return (
                         <div
                           key={m.id}
                           onClick={() => toggleCreateMentor(m.id)}
-                          className={`p-1.5 rounded flex items-center justify-between cursor-pointer text-xs ${
+                          className={`p-1.5 rounded flex items-center justify-between gap-2 cursor-pointer text-xs ${
                             isSel ? "bg-emerald-500/10 font-semibold text-emerald-600 dark:text-emerald-400" : "hover:bg-muted/40"
                           }`}
                         >
-                          <span>{m.name} ({m.email})</span>
-                          {isSel && <Check className="w-3.5 h-3.5" />}
+                          <span className="truncate">{m.name} ({m.email})</span>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <Badge variant={existingCohorts.length > 0 ? "warning" : "outline"} className="text-[10px]">
+                              {existingCohorts.length > 0 ? `In: ${existingCohorts.join(", ")}` : "No cohort"}
+                            </Badge>
+                            {isSel && <Check className="w-3.5 h-3.5" />}
+                          </div>
                         </div>
                       );
                     })}
@@ -1104,16 +1136,22 @@ export function AdminCohortsClient({
                   <div className="border border-border/60 rounded-lg p-2 max-h-32 overflow-y-auto space-y-1">
                     {availableMentees.map((m) => {
                       const isSel = createMenteeIds.includes(m.id);
+                      const existingCohorts = getMenteeCohorts(m.id);
                       return (
                         <div
                           key={m.id}
                           onClick={() => toggleCreateMentee(m.id)}
-                          className={`p-1.5 rounded flex items-center justify-between cursor-pointer text-xs ${
+                          className={`p-1.5 rounded flex items-center justify-between gap-2 cursor-pointer text-xs ${
                             isSel ? "bg-primary/10 font-semibold text-primary" : "hover:bg-muted/40"
                           }`}
                         >
-                          <span>{m.name} ({m.email})</span>
-                          {isSel && <Check className="w-3.5 h-3.5" />}
+                          <span className="truncate">{m.name} ({m.email})</span>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <Badge variant={existingCohorts.length > 0 ? "warning" : "outline"} className="text-[10px]">
+                              {existingCohorts.length > 0 ? `In: ${existingCohorts.join(", ")}` : "No cohort"}
+                            </Badge>
+                            {isSel && <Check className="w-3.5 h-3.5" />}
+                          </div>
                         </div>
                       );
                     })}

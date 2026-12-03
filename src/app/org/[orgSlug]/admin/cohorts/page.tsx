@@ -14,6 +14,7 @@ export default async function AdminCohortsPage({ params }: { params: { orgSlug: 
             },
           },
           enrollments: {
+            where: { status: "ACTIVE" },
             include: {
               mentee: { select: { id: true, name: true, email: true } },
             },
