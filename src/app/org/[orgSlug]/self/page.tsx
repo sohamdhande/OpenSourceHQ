@@ -156,6 +156,16 @@ export default async function SelfTrackingDashboardPage({ params }: { params: { 
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <Link href={`/org/${params.orgSlug}/self/progress`}>
+            <Button
+              size="sm"
+              variant="outline"
+              className="border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20 hover:border-emerald-400/50 gap-1.5 backdrop-blur-md"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              My Progress
+            </Button>
+          </Link>
           <Link href={`/org/${params.orgSlug}/self/repositories`}>
             <Button
               size="sm"

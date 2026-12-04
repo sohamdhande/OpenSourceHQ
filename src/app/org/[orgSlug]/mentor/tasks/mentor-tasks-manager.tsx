@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Plus, CheckSquare, Clock, AlertCircle, ExternalLink, Filter } from "lucide-react";
+import { VerifyEvidencePanel } from "@/components/progress/verify-evidence-panel";
 
 interface Mentee {
   id: string;
@@ -533,16 +534,16 @@ export function MentorTasksManager({
         </div>
       )}
 
-      {/* Evaluate Submission Modal */}
+      {/* Evaluate Submission Modal — Verify & Review Split Pane */}
       {evaluatingAssignment && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <Card className="w-full max-w-lg shadow-xl">
+          <Card className="w-full max-w-4xl shadow-xl max-h-[90vh] flex flex-col">
             <CardHeader className="pb-3 border-b border-border">
               <CardTitle className="text-sm font-semibold">
                 Evaluate Task Submission — {evaluatingAssignment.mentee.name}
               </CardTitle>
             </CardHeader>
-            <CardContent className="p-4">
+            <CardContent className="p-4 overflow-y-auto grid grid-cols-1 lg:grid-cols-2 gap-5">
               <form onSubmit={handleEvaluateSubmission} className="space-y-4 text-xs">
                 {evaluatingAssignment.submissions.length > 0 && (
                   <div className="p-3 bg-muted/30 border border-border rounded-md space-y-1">
@@ -596,6 +597,17 @@ export function MentorTasksManager({
                   </Button>
                 </div>
               </form>
+
+              <VerifyEvidencePanel
+                organizationId={orgId}
+                menteeId={evaluatingAssignment.mentee.id}
+                dateKey={(evaluatingAssignment.submissions[0]?.submittedAt
+                  ? new Date(evaluatingAssignment.submissions[0].submittedAt)
+                  : new Date()
+                )
+                  .toISOString()
+                  .slice(0, 10)}
+              />
             </CardContent>
           </Card>
         </div>

@@ -6,6 +6,7 @@ import { formatDate } from "@/lib/date";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { LinkifiedText } from "@/components/ui/linkified-text";
+import { SelfBridgeButton } from "@/components/progress/self-bridge-dialog";
 import { FileText, Plus, ExternalLink } from "lucide-react";
 
 export default async function SelfReportsHistoryPage({ params }: { params: { orgSlug: string } }) {
@@ -67,9 +68,20 @@ export default async function SelfReportsHistoryPage({ params }: { params: { org
                     {report.status === "SUBMITTED" ? "Logged" : report.status}
                   </Badge>
                 </div>
-                {report.hoursSpent != null && (
-                  <span className="text-xs font-mono text-zinc-400">{report.hoursSpent}h logged</span>
-                )}
+                <div className="flex items-center gap-2">
+                  {report.hoursSpent != null && (
+                    <span className="text-xs font-mono text-zinc-400">{report.hoursSpent}h logged</span>
+                  )}
+                  {report.status === "SUBMITTED" && (
+                    <SelfBridgeButton
+                      organizationId={org.id}
+                      sourceType="SELF_REPORT"
+                      sourceId={report.id}
+                      sourceTitle={`Personal Log ${formatDate(report.reportDate)}`}
+                      defaultDate={report.reportDate.toISOString().slice(0, 10)}
+                    />
+                  )}
+                </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">

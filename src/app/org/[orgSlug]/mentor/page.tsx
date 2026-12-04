@@ -6,6 +6,7 @@ import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ActivityTimeline } from "@/components/ui/activity-timeline";
 import { getMentorAnalytics } from "@/features/analytics/analytics-service";
+import { WeeklyDigestCard } from "@/components/progress/weekly-digest-card";
 import { APP_TIMEZONE, getDateKeyInTimeZone } from "@/lib/timezone";
 import {
   Users,
@@ -280,6 +281,12 @@ export default async function MentorDashboardPage({ params }: { params: { orgSlu
           </div>
 
           <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <Link href={`/org/${params.orgSlug}/mentor/mentees`}>
+              <Button variant="outline" size="sm" className="gap-1.5 text-xs font-semibold">
+                <Users className="w-3.5 h-3.5 text-primary" />
+                <span>Cohort Pulse Matrix</span>
+              </Button>
+            </Link>
             <Link href={`/org/${params.orgSlug}/mentor/blockers`}>
               <Button variant="outline" size="sm" className="gap-1.5 text-xs font-semibold">
                 <ShieldAlert className="w-3.5 h-3.5 text-amber-500" />
@@ -527,17 +534,32 @@ export default async function MentorDashboardPage({ params }: { params: { orgSlu
               )}
             </CardContent>
           </Card>
+
+          {/* Cohort GitHub Activity */}
+          <Card>
+            <CardHeader className="pb-3 border-b border-border/40">
+              <CardTitle className="text-sm font-bold">Cohort GitHub Telemetry</CardTitle>
+            </CardHeader>
+            <CardContent className="p-4">
+              <ActivityTimeline items={recentActivities} />
+            </CardContent>
+          </Card>
         </div>
 
-        {/* Right Column: Missing Reports Today & Cohort GitHub Activity */}
+        {/* Right Column: Missing Reports Today & Silent Radar */}
         <div className="space-y-6">
           {/* Missing Reports Today */}
           <Card>
-            <CardHeader className="pb-3 border-b border-border/40">
+            <CardHeader className="pb-3 border-b border-border/40 flex flex-row items-center justify-between">
               <CardTitle className="text-sm font-bold flex items-center gap-1.5 text-foreground">
                 <Clock className="w-4 h-4 text-muted-foreground" />
                 Missing Reports Today ({missingReportMentees.length})
               </CardTitle>
+              {missingReportMentees.length > 5 && (
+                <Link href={`/org/${params.orgSlug}/mentor/mentees`} className="text-xs text-primary hover:underline font-semibold">
+                  View all
+                </Link>
+              )}
             </CardHeader>
             <CardContent className="p-4">
               {missingReportMentees.length === 0 ? (
@@ -546,20 +568,20 @@ export default async function MentorDashboardPage({ params }: { params: { orgSlu
                 </div>
               ) : (
                 <div className="divide-y divide-border/40 text-xs">
-                  {missingReportMentees.slice(0, 8).map((enr) => (
-                    <div key={enr.id} className="py-2.5 flex items-center justify-between">
-                      <div>
+                  {missingReportMentees.slice(0, 5).map((enr) => (
+                    <div key={enr.id} className="py-2 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
                         <Link
                           href={`/org/${params.orgSlug}/mentor/mentees/${enr.mentee.id}`}
-                          className="font-bold text-foreground hover:underline"
+                          className="font-bold text-foreground hover:underline truncate block"
                         >
                           {enr.mentee.name}
                         </Link>
-                        <span className="text-[10px] text-muted-foreground block font-mono">
+                        <span className="text-[10px] text-muted-foreground block font-mono truncate">
                           {enr.cohort.name}
                         </span>
                       </div>
-                      <Badge variant="outline" className="text-[10px]">
+                      <Badge variant="outline" className="text-[10px] shrink-0">
                         Pending
                       </Badge>
                     </div>
@@ -576,6 +598,11 @@ export default async function MentorDashboardPage({ params }: { params: { orgSlu
                 <AlertTriangle className={`w-4 h-4 ${atRiskMentees.length > 0 ? "text-amber-500" : "text-emerald-500"}`} />
                 At-Risk / Silent Radar ({atRiskMentees.length})
               </CardTitle>
+              {atRiskMentees.length > 4 && (
+                <Link href={`/org/${params.orgSlug}/mentor/mentees`} className="text-xs text-primary hover:underline font-semibold">
+                  View all
+                </Link>
+              )}
             </CardHeader>
             <CardContent className="p-4">
               {atRiskMentees.length === 0 ? (
@@ -584,8 +611,8 @@ export default async function MentorDashboardPage({ params }: { params: { orgSlu
                 </div>
               ) : (
                 <div className="divide-y divide-border/40 text-xs">
-                  {atRiskMentees.slice(0, 6).map((m) => (
-                    <div key={m.id} className="py-2.5 flex items-start justify-between gap-2">
+                  {atRiskMentees.slice(0, 4).map((m) => (
+                    <div key={m.id} className="py-2 flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <Link
                           href={`/org/${params.orgSlug}/mentor/mentees/${m.id}`}
@@ -593,7 +620,7 @@ export default async function MentorDashboardPage({ params }: { params: { orgSlu
                         >
                           {m.name}
                         </Link>
-                        <span className="text-[10px] text-muted-foreground font-mono block">
+                        <span className="text-[10px] text-muted-foreground font-mono block truncate">
                           {m.cohortName}
                         </span>
                         <div className="flex flex-wrap gap-1 mt-1">
@@ -615,18 +642,10 @@ export default async function MentorDashboardPage({ params }: { params: { orgSlu
               )}
             </CardContent>
           </Card>
-
-          {/* Cohort GitHub Activity */}
-          <Card>
-            <CardHeader className="pb-3 border-b border-border/40">
-              <CardTitle className="text-sm font-bold">Cohort GitHub Telemetry</CardTitle>
-            </CardHeader>
-            <CardContent className="p-4">
-              <ActivityTimeline items={recentActivities} />
-            </CardContent>
-          </Card>
         </div>
       </div>
+
+      <WeeklyDigestCard organizationId={org.id} roleScope="MENTOR" />
     </div>
   );
 }

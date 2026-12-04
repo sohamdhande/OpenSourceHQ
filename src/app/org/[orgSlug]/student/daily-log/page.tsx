@@ -7,6 +7,10 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/com
 import { Input, Textarea } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import type {
+  DailyLogEvidencePickerResponse,
+  EvidencePickerChip,
+} from "@/features/progress/types";
 import {
   AlertCircle,
   AlertTriangle,
@@ -21,7 +25,19 @@ import {
   Lock,
   Globe2,
   HelpCircle,
+  Sparkles,
 } from "lucide-react";
+
+type DailyReportLinkState = {
+  url: string;
+  label: string;
+  type: string;
+  repositoryId?: string | null;
+  taskId?: string | null;
+  blockerId?: string | null;
+  milestoneId?: string | null;
+  githubActivityId?: string | null;
+};
 
 export default function StudentDailyLogPage({ params }: { params: { orgSlug: string } }) {
   const [reportDate, setReportDate] = useState("");
@@ -35,7 +51,9 @@ export default function StudentDailyLogPage({ params }: { params: { orgSlug: str
   const [revisionNotes, setRevisionNotes] = useState("");
   const [linkUrl, setLinkUrl] = useState("");
   const [linkLabel, setLinkLabel] = useState("");
-  const [links, setLinks] = useState<{ url: string; label: string; type: string }[]>([]);
+  const [links, setLinks] = useState<DailyReportLinkState[]>([]);
+  const [evidencePicker, setEvidencePicker] = useState<DailyLogEvidencePickerResponse | null>(null);
+  const [loadingEvidence, setLoadingEvidence] = useState(false);
   const [existingReport, setExistingReport] = useState<any | null>(null);
   const [cohortId, setCohortId] = useState("");
   const [availableCohorts, setAvailableCohorts] = useState<{ id: string; name: string }[]>([]);
@@ -160,6 +178,65 @@ export default function StudentDailyLogPage({ params }: { params: { orgSlug: str
     void loadActiveCohorts();
     return () => { cancelled = true; };
   }, [params.orgSlug]);
+
+  useEffect(() => {
+    if (!reportDate || cohortsLoading) return;
+    let cancelled = false;
+    const loadPicker = async () => {
+      setLoadingEvidence(true);
+      try {
+        const sessionRes = await fetch(`/api/auth/session?orgSlug=${encodeURIComponent(params.orgSlug)}`, { cache: "no-store" });
+        const sessionData = await sessionRes.json();
+        const orgId = sessionData.user?.activeOrgId;
+        if (!orgId) return;
+        const qs = new URLSearchParams({ organizationId: orgId, date: reportDate });
+        if (cohortId) qs.set("cohortId", cohortId);
+        const res = await fetch(`/api/progress/evidence-picker?${qs.toString()}`, { cache: "no-store" });
+        const json = await res.json();
+        if (!cancelled && res.ok) {
+          setEvidencePicker(json);
+        }
+      } catch {
+        // Non-blocking enrichment
+      } finally {
+        if (!cancelled) setLoadingEvidence(false);
+      }
+    };
+    void loadPicker();
+    return () => {
+      cancelled = true;
+    };
+  }, [reportDate, cohortId, cohortsLoading, params.orgSlug]);
+
+  const attachEvidenceChip = (chip: EvidencePickerChip) => {
+    setWorkDone((prev) => {
+      if (prev.includes(chip.summaryLine)) return prev;
+      return prev.trim() ? `${prev.trim()}\n${chip.summaryLine}` : chip.summaryLine;
+    });
+    setLinks((prev) => {
+      const alreadyExists = prev.some(
+        (l) =>
+          (chip.githubActivityId && l.githubActivityId === chip.githubActivityId) ||
+          (chip.taskId && l.taskId === chip.taskId && l.url === chip.url) ||
+          (chip.blockerId && l.blockerId === chip.blockerId) ||
+          (l.url === chip.url && l.label === chip.label)
+      );
+      if (alreadyExists) return prev;
+      return [
+        ...prev,
+        {
+          url: chip.url,
+          label: chip.label.slice(0, 100),
+          type: chip.linkType,
+          repositoryId: chip.repositoryId,
+          taskId: chip.taskId,
+          blockerId: chip.blockerId,
+          milestoneId: chip.milestoneId,
+          githubActivityId: chip.githubActivityId,
+        },
+      ];
+    });
+  };
 
   const addLink = () => {
     if (!linkUrl || !linkLabel) return;
@@ -525,6 +602,66 @@ export default function StudentDailyLogPage({ params }: { params: { orgSlug: str
         )}
 
         <CardContent className="space-y-5 pt-5">
+          {/* Today's Evidence Picker (One-Click Attachable Chips) */}
+          {!isReadOnly && (
+            <div className="rounded-xl border border-primary/25 bg-primary/5 p-3.5 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                  <Sparkles className="w-3.5 h-3.5 text-primary" />
+                  <span>Today&apos;s Evidence Picker ({reportDate || "Today"})</span>
+                </div>
+                <span className="text-[10px] font-mono text-muted-foreground">
+                  Click any chip to attach to Work Done &amp; Report Links
+                </span>
+              </div>
+
+              {loadingEvidence ? (
+                <p className="text-[11px] text-muted-foreground">Scanning synced GitHub events, task updates, and resolved blockers…</p>
+              ) : !evidencePicker ||
+                (evidencePicker.githubActivities.length === 0 &&
+                  evidencePicker.tasksUpdated.length === 0 &&
+                  evidencePicker.resolvedBlockers.length === 0) ? (
+                <p className="text-[11px] text-muted-foreground">
+                  No synced GitHub events, updated tasks, or resolved blockers found for this date window yet.
+                </p>
+              ) : (
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    ...evidencePicker.githubActivities,
+                    ...evidencePicker.tasksUpdated,
+                    ...evidencePicker.resolvedBlockers,
+                  ].map((chip) => {
+                    const attached = links.some(
+                      (l) =>
+                        (chip.githubActivityId && l.githubActivityId === chip.githubActivityId) ||
+                        (chip.taskId && l.taskId === chip.taskId) ||
+                        (chip.blockerId && l.blockerId === chip.blockerId) ||
+                        l.url === chip.url
+                    );
+                    return (
+                      <button
+                        key={`${chip.kind}:${chip.id}`}
+                        type="button"
+                        onClick={() => attachEvidenceChip(chip)}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition-colors ${
+                          attached
+                            ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-medium"
+                            : "border-border bg-card text-foreground hover:border-primary/50 hover:bg-muted/40"
+                        }`}
+                      >
+                        <span className="font-mono text-[9px] uppercase text-muted-foreground">
+                          {chip.kind}
+                        </span>
+                        <span className="max-w-[220px] truncate">{chip.label}</span>
+                        {attached ? <CheckCircle2 className="w-3 h-3 text-emerald-500" /> : <Plus className="w-3 h-3" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
           <fieldset disabled={isReadOnly} className="contents">
           {/* Work Done */}
           <div className="space-y-1.5">

@@ -4,6 +4,7 @@ import { getSession } from "@/server/auth/session";
 import Link from "next/link";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { CohortPulseMatrix } from "@/components/progress/cohort-pulse-matrix";
 import { redirect } from "next/navigation";
 
 export default async function MentorMenteesPage({ params }: { params: { orgSlug: string } }) {
@@ -66,6 +67,8 @@ export default async function MentorMenteesPage({ params }: { params: { orgSlug:
         <h1 className="mt-2 text-2xl font-semibold tracking-tight">{membership?.role === "ORG_ADMIN" ? "Organization mentees" : "My assigned mentees"}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{totalMentees} active mentees across {cohorts.length} {cohorts.length === 1 ? "cohort" : "cohorts"} in {org.name}.</p>
       </header>
+
+      <CohortPulseMatrix organizationId={org.id} orgSlug={params.orgSlug} />
 
       {cohorts.length === 0 ? (
         <Card className="border-dashed"><CardContent className="py-12 text-center text-sm text-muted-foreground">No active mentees are currently assigned to your cohorts.</CardContent></Card>

@@ -6,6 +6,8 @@ import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { getMentorAnalytics } from "@/features/analytics/analytics-service";
+import { TrajectoryCompetencyPanel } from "@/components/progress/trajectory-competency-panel";
+import { WeeklyDigestCard } from "@/components/progress/weekly-digest-card";
 import {
   Users,
   Clock,
@@ -326,6 +328,10 @@ export default async function MentorAnalyticsPage({ params }: { params: { orgSlu
           </CardContent>
         </Card>
       </div>
+
+      {/* Week-by-Week Cohort Trajectory & Weekly Digest */}
+      <TrajectoryCompetencyPanel organizationId={org.id} scope="cohort" />
+      <WeeklyDigestCard organizationId={org.id} roleScope="MENTOR" />
     </div>
   );
 }

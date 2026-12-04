@@ -265,3 +265,131 @@ export async function canManageRepository(user: SessionUser | null, repositoryId
   return canManageOrganization(user, repo.organizationId);
 }
 
+export async function getActiveOrgAccess(
+  user: SessionUser | null,
+  organizationId: string
+): Promise<{
+  allowed: boolean;
+  isSuperAdmin: boolean;
+  role: OrgRole | null;
+  selfTrackingEnabled: boolean;
+}> {
+  if (!user) {
+    return { allowed: false, isSuperAdmin: false, role: null, selfTrackingEnabled: false };
+  }
+  const [superAdmin, membership] = await Promise.all([
+    isPlatformSuperAdmin(user),
+    getUserOrgMembership(user.id, organizationId),
+  ]);
+  const active = membership?.status === "ACTIVE";
+  const role = active ? membership.role : null;
+  const selfTrackingEnabled = Boolean(
+    active &&
+      (membership?.role === OrgRole.ORG_ADMIN || membership?.role === OrgRole.MENTOR) &&
+      membership.selfTrackingEnabled
+  );
+  return {
+    allowed: superAdmin || Boolean(active),
+    isSuperAdmin: superAdmin,
+    role,
+    selfTrackingEnabled,
+  };
+}
+
+/**
+ * Checks whether `user` may inspect individual progress (timeline, PR lifecycle,
+ * competency, dossier, check-in brief) for `menteeUserId` inside `organizationId`.
+ * Unlike `canViewMentee` (which allows peer cohort visibility), peer mentees and
+ * observers are strictly denied here.
+ */
+export async function canViewMenteeProgress(
+  user: SessionUser | null,
+  menteeUserId: string,
+  organizationId: string
+): Promise<boolean> {
+  if (!user) return false;
+  if (await isPlatformSuperAdmin(user)) return true;
+
+  const viewerMembership = await getUserOrgMembership(user.id, organizationId);
+  if (!viewerMembership || viewerMembership.status !== "ACTIVE") return false;
+  if (viewerMembership.role === OrgRole.OBSERVER) return false;
+
+  if (user.id === menteeUserId) {
+    return true;
+  }
+
+  const targetMembership = await getUserOrgMembership(menteeUserId, organizationId);
+  if (!targetMembership || targetMembership.status !== "ACTIVE" || targetMembership.role !== OrgRole.MENTEE) {
+    return false;
+  }
+
+  if (viewerMembership.role === OrgRole.ORG_ADMIN) return true;
+  if (viewerMembership.role !== OrgRole.MENTOR) return false;
+
+  const sharedCohort = await prisma.cohort.findFirst({
+    where: {
+      organizationId,
+      status: "ACTIVE",
+      mentors: { some: { mentorId: user.id } },
+      enrollments: { some: { menteeId: menteeUserId, status: "ACTIVE" } },
+    },
+    select: { id: true },
+  });
+  return Boolean(sharedCohort);
+}
+
+/**
+ * Returns the active cohort IDs accessible to `user` in `organizationId`.
+ * Observers and non-members receive an empty list.
+ */
+export async function getAccessibleActiveCohortIds(
+  user: SessionUser | null,
+  organizationId: string
+): Promise<string[]> {
+  const access = await getActiveOrgAccess(user, organizationId);
+  if (!access.allowed || access.role === OrgRole.OBSERVER) return [];
+
+  if (access.isSuperAdmin || access.role === OrgRole.ORG_ADMIN) {
+    const cohorts = await prisma.cohort.findMany({
+      where: { organizationId, status: "ACTIVE" },
+      select: { id: true },
+    });
+    return cohorts.map((c) => c.id);
+  }
+
+  if (access.role === OrgRole.MENTOR && user) {
+    const assignments = await prisma.cohortMentor.findMany({
+      where: {
+        mentorId: user.id,
+        cohort: { organizationId, status: "ACTIVE" },
+      },
+      select: { cohortId: true },
+    });
+    return assignments.map((a) => a.cohortId);
+  }
+
+  if (access.role === OrgRole.MENTEE && user) {
+    const enrollments = await prisma.cohortEnrollment.findMany({
+      where: {
+        menteeId: user.id,
+        status: "ACTIVE",
+        cohort: { organizationId, status: "ACTIVE" },
+      },
+      select: { cohortId: true },
+    });
+    return enrollments.map((e) => e.cohortId);
+  }
+
+  return [];
+}
+
+export async function canAccessActiveCohort(
+  user: SessionUser | null,
+  organizationId: string,
+  cohortId: string
+): Promise<boolean> {
+  const accessible = await getAccessibleActiveCohortIds(user, organizationId);
+  return accessible.includes(cohortId);
+}
+
+

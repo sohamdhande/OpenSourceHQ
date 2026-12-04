@@ -2,6 +2,7 @@ import React from "react";
 import prisma from "@/lib/db";
 import { getSession } from "@/server/auth/session";
 import { isGitHubConfigured } from "@/features/github/github-service";
+import { getUserGoogleStatus } from "@/features/integrations/user-gmail-service";
 import { SelfProfileClient } from "./self-profile-client";
 
 export default async function SelfProfilePage({ params }: { params: { orgSlug: string } }) {
@@ -11,7 +12,7 @@ export default async function SelfProfilePage({ params }: { params: { orgSlug: s
   const org = await prisma.organization.findUnique({ where: { slug: params.orgSlug } });
   if (!org) return null;
 
-  const [membership, ghAccount] = await Promise.all([
+  const [membership, ghAccount, googleStatus] = await Promise.all([
     prisma.organizationMembership.findUnique({
       where: { organizationId_userId: { organizationId: org.id, userId: session.id } },
       select: { role: true, selfTrackingEnabled: true, selfTrackingEnabledAt: true },
@@ -20,6 +21,7 @@ export default async function SelfProfilePage({ params }: { params: { orgSlug: s
       where: { userId: session.id },
       orderBy: { connectedAt: "desc" },
     }),
+    getUserGoogleStatus(session.id),
   ]);
 
   return (
@@ -38,6 +40,13 @@ export default async function SelfProfilePage({ params }: { params: { orgSlug: s
           ? { username: ghAccount.username, profileUrl: ghAccount.profileUrl }
           : null
       }
+      googleStatus={{
+        configured: googleStatus.configured,
+        connected: googleStatus.connected,
+        email: ("email" in googleStatus ? googleStatus.email : null) ?? null,
+        status: ("status" in googleStatus ? googleStatus.status : null) ?? null,
+        lastError: ("lastError" in googleStatus ? googleStatus.lastError : null) ?? null,
+      }}
     />
   );
 }

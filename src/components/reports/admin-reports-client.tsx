@@ -5,6 +5,7 @@ import { Card, CardHeader, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { LinkifiedText } from "@/components/ui/linkified-text";
+import { VerifyEvidencePanel } from "@/components/progress/verify-evidence-panel";
 import { formatDate } from "@/lib/date";
 import {
   Search,
@@ -830,7 +831,8 @@ export function AdminReportsClient({
                   {/* Mentor Review & Inspection Actions */}
                   <div className="pt-3 border-t border-border/60">
                     {reviewingReportId === report.id ? (
-                      <div className="space-y-3 rounded-md border border-primary/30 bg-muted/20 p-3 mt-1">
+                      <div className="mt-1 grid grid-cols-1 lg:grid-cols-2 gap-4 rounded-md border border-primary/30 bg-muted/20 p-3">
+                        <div className="space-y-3">
                         <div className="flex items-center justify-between">
                           <span className="font-mono text-xs font-bold uppercase tracking-wide text-foreground">
                             Submit Mentor Review — {report.mentee.name}
@@ -866,7 +868,7 @@ export function AdminReportsClient({
                           placeholder="Provide constructive review guidance or explain changes requested..."
                           value={reviewComment}
                           onChange={(e) => setReviewComment(e.target.value)}
-                          className="w-full h-20 rounded border border-input bg-background p-2.5 text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-primary"
+                          className="w-full h-24 rounded border border-input bg-background p-2.5 text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-primary"
                         />
 
                         <div className="flex items-center justify-end gap-2">
@@ -900,6 +902,13 @@ export function AdminReportsClient({
                             Approve & Mark Reviewed
                           </Button>
                         </div>
+                        </div>
+
+                        <VerifyEvidencePanel
+                          organizationId={report.organizationId}
+                          menteeId={report.menteeId}
+                          dateKey={new Date(report.reportDate).toISOString().slice(0, 10)}
+                        />
                       </div>
                     ) : (
                       <div className="flex items-center justify-between">
@@ -1048,7 +1057,7 @@ export function AdminReportsClient({
             if (e.target === e.currentTarget) setSelectedReport(null);
           }}
         >
-          <div className="w-full max-w-2xl bg-card border border-border rounded-lg shadow-2xl overflow-hidden max-h-[90vh] flex flex-col animate-in fade-in zoom-in-95 duration-150">
+          <div className="w-full max-w-5xl bg-card border border-border rounded-lg shadow-2xl overflow-hidden max-h-[90vh] flex flex-col animate-in fade-in zoom-in-95 duration-150">
             {/* Modal Header */}
             <div className="flex items-center justify-between p-4 border-b border-border bg-muted/30">
               <div className="flex items-center gap-3">
@@ -1084,8 +1093,9 @@ export function AdminReportsClient({
               </div>
             </div>
 
-            {/* Modal Body */}
-            <div className="p-5 overflow-y-auto space-y-4 text-xs">
+            {/* Modal Body — Verify & Review Split Pane */}
+            <div className="p-5 overflow-y-auto grid grid-cols-1 lg:grid-cols-2 gap-5 text-xs">
+              <div className="space-y-4">
               <div className="grid grid-cols-2 gap-3 p-3 bg-muted/20 rounded border border-border/70">
                 <div>
                   <span className="text-[10px] font-mono text-muted-foreground uppercase">Hours Logged</span>
@@ -1251,6 +1261,15 @@ export function AdminReportsClient({
                     <span>Submit Mentor Evaluation</span>
                   </Button>
                 )}
+              </div>
+              </div>
+
+              <div>
+                <VerifyEvidencePanel
+                  organizationId={selectedReport.organizationId}
+                  menteeId={selectedReport.menteeId}
+                  dateKey={new Date(selectedReport.reportDate).toISOString().slice(0, 10)}
+                />
               </div>
             </div>
 

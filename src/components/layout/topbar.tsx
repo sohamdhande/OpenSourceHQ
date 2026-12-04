@@ -76,6 +76,8 @@ export function Topbar({ user, orgSlug }: TopbarProps) {
   const destinations = useMemo(() => {
     const items = isSelfView ? [
       { href: `/org/${orgSlug}/self`, label: "Self-tracking overview", detail: "Personal open-source hub" },
+      { href: `/org/${orgSlug}/self/progress`, label: "My progress", detail: "Timeline, PRs & trajectory" },
+      { href: `/org/${orgSlug}/self/dossier`, label: "Impact dossier", detail: "Exportable OSS portfolio" },
       { href: `/org/${orgSlug}/self/daily-log`, label: "Submit daily log", detail: "Personal work log" },
       { href: `/org/${orgSlug}/self/tasks`, label: "Personal tasks", detail: "Self-managed goals" },
       { href: `/org/${orgSlug}/self/repositories`, label: "My repositories", detail: "Personal OSS projects" },

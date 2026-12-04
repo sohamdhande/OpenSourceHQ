@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { formatDate, formatDateTime } from "@/lib/date";
 import { APP_TIMEZONE_LABEL } from "@/lib/timezone";
@@ -12,6 +13,10 @@ import { Input, Textarea } from "@/components/ui/input";
 import { ActivityTimeline } from "@/components/ui/activity-timeline";
 import { MemberRepositoriesClient } from "@/components/repositories/member-repositories-client";
 import { GitHubCommandCenter } from "@/components/github/github-command-center";
+import { ProgressTimelinePanel } from "@/components/progress/progress-timeline-panel";
+import { PrLifecyclePanel } from "@/components/progress/pr-lifecycle-panel";
+import { CheckInBriefPanel } from "@/components/progress/check-in-brief-panel";
+import { TrajectoryCompetencyPanel } from "@/components/progress/trajectory-competency-panel";
 import {
   User,
   FileText,
@@ -51,6 +56,8 @@ import {
   GitCommitHorizontal,
   Eye,
   Tag,
+  FileCheck2,
+  NotebookPen,
 } from "lucide-react";
 
 interface GitHubStats {
@@ -352,6 +359,7 @@ export function MenteeProfileClient({
 
   const tabs = [
     { id: "overview", label: "Overview", icon: User, count: undefined },
+    { id: "checkin", label: "1:1 Brief", icon: NotebookPen, count: undefined },
     { id: "reports", label: "Daily Reports", icon: FileText, count: mentee.dailyReports?.length },
     { id: "tasks", label: "Tasks", icon: CheckSquare, count: mentee.assignedTasks?.length },
     { id: "github", label: "GitHub Telemetry", icon: GitBranch, count: githubActivities?.length },
@@ -481,6 +489,12 @@ export function MenteeProfileClient({
               <FileText className="w-3.5 h-3.5 text-muted-foreground" />
               <span>View Logs ({metrics.totalReports})</span>
             </Button>
+            <Link href={`/org/${orgSlug}/mentor/mentees/${mentee.id}/dossier`}>
+              <Button size="sm" variant="outline" className="gap-1.5">
+                <FileCheck2 className="w-3.5 h-3.5 text-primary" />
+                <span>Impact Dossier</span>
+              </Button>
+            </Link>
           </div>
         </div>
 
@@ -769,7 +783,18 @@ export function MenteeProfileClient({
               </div>
             </div>
           </div>
+
+          <ProgressTimelinePanel organizationId={orgId} menteeId={mentee.id} />
         </div>
+      )}
+
+      {/* ── TAB 1B: ZERO-PREP 1:1 CHECK-IN BRIEF ─────────────────────────── */}
+      {activeTab === "checkin" && (
+        <CheckInBriefPanel
+          organizationId={orgId}
+          menteeId={mentee.id}
+          canManageAsMentor
+        />
       )}
 
       {/* ── TAB 2: DAILY REPORTS ─────────────────────────────────────────── */}
@@ -1205,11 +1230,14 @@ export function MenteeProfileClient({
 
       {/* ── TAB 4: GITHUB TELEMETRY ───────────────────────────────────────── */}
       {activeTab === "github" && (
-        <GitHubCommandCenter
-          ghAccount={ghAccount}
-          githubStats={githubStats}
-          githubActivities={githubActivities}
-        />
+        <div className="space-y-6">
+          <PrLifecyclePanel organizationId={orgId} menteeId={mentee.id} />
+          <GitHubCommandCenter
+            ghAccount={ghAccount}
+            githubStats={githubStats}
+            githubActivities={githubActivities}
+          />
+        </div>
       )}
 
       {/* ── TAB 5: REPOSITORIES ──────────────────────────────────────────── */}
@@ -1374,6 +1402,12 @@ export function MenteeProfileClient({
               )}
             </div>
           </div>
+
+          <TrajectoryCompetencyPanel
+            organizationId={orgId}
+            menteeId={mentee.id}
+            scope="mentee"
+          />
         </div>
       )}
 

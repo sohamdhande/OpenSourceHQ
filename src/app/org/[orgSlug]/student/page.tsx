@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
 import { formatDate, formatDateTime } from "@/lib/date";
 import { APP_TIMEZONE, computeReportingStreak, getDateKeyInTimeZone } from "@/lib/timezone";
+import { WeeklyDigestCard } from "@/components/progress/weekly-digest-card";
 import {
   FileText,
   CheckSquare,
@@ -335,6 +336,18 @@ export default async function StudentDashboardPage({ params }: { params: { orgSl
 
           {/* Quick Action Button Group */}
           <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <Link href={`/org/${params.orgSlug}/student/progress`}>
+              <Button variant="outline" size="sm" className="gap-1.5 text-xs font-semibold">
+                <Sparkles className="w-3.5 h-3.5 text-primary" />
+                <span>Progress Hub</span>
+              </Button>
+            </Link>
+            <Link href={`/org/${params.orgSlug}/student/dossier`}>
+              <Button variant="outline" size="sm" className="gap-1.5 text-xs font-semibold">
+                <Award className="w-3.5 h-3.5 text-purple-500" />
+                <span>Impact Dossier</span>
+              </Button>
+            </Link>
             <Link href={`/org/${params.orgSlug}/student/blockers`}>
               <Button variant="outline" size="sm" className="gap-1.5 text-xs font-semibold">
                 <AlertCircle className="w-3.5 h-3.5 text-amber-500" />
@@ -725,6 +738,8 @@ export default async function StudentDashboardPage({ params }: { params: { orgSl
           </Card>
         </div>
       </div>
+
+      <WeeklyDigestCard organizationId={org.id} roleScope="MENTEE" />
     </div>
   );
 }

@@ -17,13 +17,6 @@ export const LoginSchema = z.object({
   password: z.string().min(6),
 });
 
-export const RegisterSchema = z.object({
-  name: z.string().min(2),
-  email: z.string().email(),
-  password: z.string().min(8),
-  inviteToken: z.string().optional(),
-});
-
 export const InvitationCreateSchema = z.object({
   organizationId: z.string(),
   email: z.string().email(),
@@ -56,6 +49,30 @@ export const CohortUpdateSchema = z.object({
   repositoryIds: z.array(z.string()).optional(),
 });
 
+export const progressLinkUrlSchema = z.union([
+  httpUrlSchema,
+  z.string().refine(
+    (val) =>
+      val.startsWith("/org/") &&
+      !val.includes("..") &&
+      !val.includes("//") &&
+      !val.includes("\\") &&
+      !/\s/.test(val),
+    { message: "URL must use http(s):// or a safe relative /org/... path" }
+  ),
+]);
+
+export const ProgressLinkTargetSchema = z.object({
+  url: progressLinkUrlSchema,
+  label: z.string().min(1),
+  type: z.string().default("GITHUB"),
+  repositoryId: z.string().min(1).optional().nullable(),
+  taskId: z.string().min(1).optional().nullable(),
+  blockerId: z.string().min(1).optional().nullable(),
+  milestoneId: z.string().min(1).optional().nullable(),
+  githubActivityId: z.string().min(1).optional().nullable(),
+});
+
 export const DailyReportCreateSchema = z.object({
   organizationId: z.string(),
   cohortId: z.string(),
@@ -68,15 +85,7 @@ export const DailyReportCreateSchema = z.object({
   visibility: z.enum(["MENTORS_ONLY", "COHORT"]).default("MENTORS_ONLY"),
   status: z.enum(["DRAFT", "SUBMITTED", "RESUBMITTED"]).default("SUBMITTED"),
   revisionNotes: z.string().optional().nullable(),
-  links: z
-    .array(
-      z.object({
-        url: httpUrlSchema,
-        label: z.string().min(1),
-        type: z.string().default("GITHUB"),
-      })
-    )
-    .optional(),
+  links: z.array(ProgressLinkTargetSchema).optional(),
 });
 
 export const SelfTrackedReportCreateSchema = z.object({
@@ -88,15 +97,7 @@ export const SelfTrackedReportCreateSchema = z.object({
   nextSteps: z.string().min(5, "Next steps must be at least 5 characters"),
   hoursSpent: z.number().min(0).max(24).optional().nullable(),
   status: z.enum(["DRAFT", "SUBMITTED"]).default("SUBMITTED"),
-  links: z
-    .array(
-      z.object({
-        url: httpUrlSchema,
-        label: z.string().min(1),
-        type: z.string().default("GITHUB"),
-      })
-    )
-    .optional(),
+  links: z.array(ProgressLinkTargetSchema).optional(),
 });
 
 export const SelfTrackedTaskCreateSchema = z.object({
@@ -234,6 +235,15 @@ export const PasswordChangeSchema = z.object({
   newPassword: z.string().min(8),
 });
 
+export const NotificationPreferencesSchema = z.object({
+  emailOnTaskAssignment: z.boolean().optional(),
+  emailOnReportReview: z.boolean().optional(),
+  emailOnFeedback: z.boolean().optional(),
+  emailOnAnnouncement: z.boolean().optional(),
+  emailOnWeeklyDigest: z.boolean().optional(),
+  inAppNotifications: z.boolean().optional(),
+});
+
 export const MemberRoleUpdateSchema = z.object({
   role: z.enum(["ORG_ADMIN", "MENTOR", "MENTEE", "OBSERVER"]).optional(),
   status: z.enum(["ACTIVE", "SUSPENDED", "REMOVED"]).optional(),
@@ -288,4 +298,51 @@ export const AttendanceRecordSchema = z.object({
   userId: z.string(),
   status: z.enum(["PRESENT", "ABSENT", "EXCUSED", "NOT_RECORDED"]),
   note: z.string().optional().nullable(),
+});
+
+export const BreakthroughToggleSchema = z.object({
+  organizationId: z.string().min(1),
+  breakthroughId: z.string().min(1),
+  publishedToCohort: z.boolean(),
+});
+
+export const MeetingActionItemSchema = z.object({
+  id: z.string().min(1),
+  text: z.string().trim().min(1).max(500),
+  completed: z.boolean().default(false),
+  convertedTaskId: z.string().min(1).optional().nullable(),
+});
+
+export const MeetingAgendaUpdateSchema = z.object({
+  organizationId: z.string().min(1).optional(),
+  menteeId: z.string().min(1).optional(),
+  cohortId: z.string().min(1).optional().nullable(),
+  agenda: z.string().trim().max(4000).optional().nullable(),
+  actionItems: z.array(MeetingActionItemSchema).optional(),
+  nextMeetingAt: z.string().optional().nullable(),
+  status: z.enum(["UPCOMING", "FINALIZED"]).optional(),
+  notes: z.string().max(5000).optional(),
+});
+
+export const MeetingActionConvertTaskSchema = z.object({
+  actionItemId: z.string().min(1),
+  title: z.string().trim().min(3).max(200).optional(),
+  priority: z.enum(["LOW", "NORMAL", "HIGH", "URGENT"]).optional(),
+  dueAt: z.string().optional().nullable(),
+  cohortId: z.string().min(1).optional().nullable(),
+});
+
+export const SelfBridgeCreateSchema = z.object({
+  organizationId: z.string().min(1),
+  sourceType: z.enum(["SELF_REPORT", "SELF_TASK", "SELF_GITHUB_ACTIVITY"]),
+  sourceId: z.string().min(1),
+  targetMode: z.enum(["COHORT_FEED", "DAILY_LOG"]),
+  cohortId: z.string().min(1).optional().nullable(),
+  targetDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Target date must use YYYY-MM-DD format").optional(),
+});
+
+export const WeeklyDigestDispatchSchema = z.object({
+  organizationId: z.string().min(1),
+  weekStartKey: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Week start must use YYYY-MM-DD format").optional(),
+  roleScope: z.enum(["MENTEE", "MENTOR"]).optional(),
 });

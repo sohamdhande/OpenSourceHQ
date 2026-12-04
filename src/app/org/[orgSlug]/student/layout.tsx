@@ -14,27 +14,29 @@ export default async function StudentAreaLayout({ children, params }: { children
   const membership = await prisma.organizationMembership.findUnique({ where: { organizationId_userId: { organizationId: organization.id, userId: session.id } } });
   if (membership?.status !== "ACTIVE" || membership.role !== "MENTEE") redirect("/unauthorized");
 
-  const [googleStatus, githubAccount] = await Promise.all([
-    getUserGoogleStatus(session.id),
-    prisma.gitHubAccount.findFirst({
-      where: { userId: session.id, connectionStatus: "CONNECTED" },
-      select: { id: true },
-    }),
-  ]);
-  if (!googleStatus.connected) {
-    return (
-      <StudentGoogleGate
-        orgSlug={params.orgSlug}
-        orgName={organization.name}
-        userName={session.name}
-        userEmail={session.email}
-        configured={googleStatus.configured}
-        githubConnected={Boolean(githubAccount)}
-        githubConfigured={isGitHubOAuthConfigured()}
-        status={"status" in googleStatus ? googleStatus.status : undefined}
-        lastError={"lastError" in googleStatus ? googleStatus.lastError : null}
-      />
-    );
+  if (process.env.NODE_ENV !== "development") {
+    const [googleStatus, githubAccount] = await Promise.all([
+      getUserGoogleStatus(session.id),
+      prisma.gitHubAccount.findFirst({
+        where: { userId: session.id, connectionStatus: "CONNECTED" },
+        select: { id: true },
+      }),
+    ]);
+    if (!googleStatus.connected) {
+      return (
+        <StudentGoogleGate
+          orgSlug={params.orgSlug}
+          orgName={organization.name}
+          userName={session.name}
+          userEmail={session.email}
+          configured={googleStatus.configured}
+          githubConnected={Boolean(githubAccount)}
+          githubConfigured={isGitHubOAuthConfigured()}
+          status={"status" in googleStatus ? googleStatus.status : undefined}
+          lastError={"lastError" in googleStatus ? googleStatus.lastError : null}
+        />
+      );
+    }
   }
 
   return <>{children}</>;

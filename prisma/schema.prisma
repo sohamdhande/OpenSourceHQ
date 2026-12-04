@@ -206,6 +206,41 @@ enum EventRsvpStatus {
   MAYBE
 }
 
+enum BreakthroughType {
+  FIRST_PR_OPENED
+  FIRST_PR_MERGED
+  FIRST_REVIEW_SUBMITTED
+  FIRST_MILESTONE_APPROVED
+  CLEAN_SWEEP_WEEK
+}
+
+enum MeetingNoteStatus {
+  UPCOMING
+  FINALIZED
+}
+
+enum SelfBridgeSourceType {
+  SELF_REPORT
+  SELF_TASK
+  SELF_GITHUB_ACTIVITY
+}
+
+enum SelfBridgeTargetMode {
+  COHORT_FEED
+  DAILY_LOG
+}
+
+enum DigestRoleScope {
+  MENTEE
+  MENTOR
+}
+
+enum DigestDeliveryStatus {
+  PREVIEWED
+  SENT
+  FAILED
+}
+
 model User {
   id              String       @id @default(cuid())
   name            String
@@ -256,6 +291,9 @@ model User {
   taskTemplatesCreated TaskTemplate[]           @relation("TaskTemplateCreator")
   meetingNotesAsMentee MeetingNote[]            @relation("MeetingNoteMentee")
   meetingNotesAsMentor MeetingNote[]            @relation("MeetingNoteMentor")
+  breakthroughs        CohortBreakthrough[]     @relation("MenteeBreakthroughs")
+  selfBridges          SelfCohortBridge[]       @relation("SelfBridgeAuthor")
+  weeklyDigests        WeeklyDigestDelivery[]   @relation("UserWeeklyDigests")
 }
 
 model PlatformRole {
@@ -300,6 +338,9 @@ model Organization {
   memberRepositories  UserRepository[]
   taskTemplates       TaskTemplate[]
   meetingNotes        MeetingNote[]
+  breakthroughs       CohortBreakthrough[]
+  selfBridges         SelfCohortBridge[]
+  weeklyDigests       WeeklyDigestDelivery[]
 }
 
 model OrganizationMembership {
@@ -368,6 +409,8 @@ model Cohort {
   blockers           Blocker[]
   learningPaths      LearningPath[]
   meetingNotes       MeetingNote[]
+  breakthroughs      CohortBreakthrough[]
+  selfBridges        SelfCohortBridge[]
 
   @@unique([organizationId, slug])
   @@index([organizationId, status])
@@ -434,16 +477,31 @@ model DailyReport {
 }
 
 model ReportLink {
-  id        String   @id @default(cuid())
-  reportId  String
-  url       String
-  label     String
-  type      String   @default("GITHUB")
-  createdAt DateTime @default(now())
+  id               String   @id @default(cuid())
+  reportId         String
+  url              String
+  label            String
+  type             String   @default("GITHUB")
+  repositoryId     String?
+  taskId           String?
+  blockerId        String?
+  milestoneId      String?
+  githubActivityId String?
+  createdAt        DateTime @default(now())
 
-  report DailyReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  report         DailyReport        @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  repository     Repository?        @relation(fields: [repositoryId], references: [id], onDelete: SetNull)
+  task           Task?              @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  blocker        Blocker?           @relation(fields: [blockerId], references: [id], onDelete: SetNull)
+  milestone      LearningMilestone? @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
+  githubActivity GitHubActivity?    @relation(fields: [githubActivityId], references: [id], onDelete: SetNull)
 
   @@index([reportId])
+  @@index([taskId])
+  @@index([blockerId])
+  @@index([milestoneId])
+  @@index([githubActivityId])
+  @@index([repositoryId])
 }
 
 model ReportReview {
@@ -483,6 +541,7 @@ model Task {
   creator      User             @relation("TaskCreator", fields: [createdById], references: [id], onDelete: Cascade)
   repository   Repository?      @relation(fields: [repositoryId], references: [id], onDelete: SetNull)
   assignments  TaskAssignment[]
+  reportLinks  ReportLink[]
 
   @@index([organizationId, cohortId])
   @@index([createdById])
@@ -628,6 +687,7 @@ model Repository {
   activities         GitHubActivity[]
   tasks              Task[]
   memberRepositories UserRepository[]
+  reportLinks        ReportLink[]
 
   @@unique([organizationId, providerRepositoryId])
   @@index([providerRepositoryId])
@@ -709,6 +769,7 @@ model GitHubActivity {
   organization  Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   repository    Repository?    @relation(fields: [repositoryId], references: [id], onDelete: SetNull)
   githubAccount GitHubAccount? @relation(fields: [githubAccountId], references: [id], onDelete: SetNull)
+  reportLinks   ReportLink[]
 
   @@unique([organizationId, providerEventId])
   @@index([organizationId, occurredAt])
@@ -779,6 +840,7 @@ model LearningMilestone {
   learningPath     LearningPath      @relation(fields: [learningPathId], references: [id], onDelete: Cascade)
   skill            Skill?            @relation(fields: [skillId], references: [id], onDelete: SetNull)
   menteeMilestones MenteeMilestone[]
+  reportLinks      ReportLink[]
 
   @@index([learningPathId, sortOrder])
 }
@@ -953,6 +1015,7 @@ model Blocker {
   cohort       Cohort?      @relation(fields: [cohortId], references: [id], onDelete: SetNull)
   mentee       User         @relation("BlockerMentee", fields: [menteeId], references: [id], onDelete: Cascade)
   mentor       User?        @relation("BlockerMentor", fields: [mentorId], references: [id], onDelete: SetNull)
+  reportLinks  ReportLink[]
 
   @@index([organizationId, status])
   @@index([menteeId, status])
@@ -1025,6 +1088,7 @@ model NotificationPreference {
   emailOnReportReview    Boolean  @default(true)
   emailOnFeedback        Boolean  @default(true)
   emailOnAnnouncement    Boolean  @default(true)
+  emailOnWeeklyDigest    Boolean  @default(true)
   inAppNotifications     Boolean  @default(true)
   updatedAt              DateTime @default(now()) @updatedAt
 
@@ -1097,18 +1161,23 @@ model TaskTemplateItem {
 }
 
 model MeetingNote {
-  id            String    @id @default(cuid())
-  organizationId String
-  cohortId      String?
-  menteeId      String
-  mentorId      String
-  meetingDate   DateTime  @default(now())
-  agenda        String?
-  notes         String
-  actionItems   String?
-  nextMeetingAt DateTime?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  id                String            @id @default(cuid())
+  organizationId    String
+  cohortId          String?
+  menteeId          String
+  mentorId          String
+  meetingDate       DateTime          @default(now())
+  status            MeetingNoteStatus @default(FINALIZED)
+  agenda            String?
+  notes             String
+  actionItems       String?
+  actionItemsJson   Json?
+  agendaUpdatedById String?
+  agendaUpdatedAt   DateTime?
+  briefSnapshot     Json?
+  nextMeetingAt     DateTime?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   cohort       Cohort?      @relation(fields: [cohortId], references: [id], onDelete: SetNull)
@@ -1117,4 +1186,81 @@ model MeetingNote {
 
   @@index([organizationId, menteeId, meetingDate])
   @@index([mentorId, meetingDate])
+}
+
+model CohortBreakthrough {
+  id                String           @id @default(cuid())
+  organizationId    String
+  cohortId          String?
+  menteeId          String
+  type              BreakthroughType
+  dedupeKey         String
+  title             String
+  summary           String
+  evidenceUrl       String?
+  achievedAt        DateTime
+  publishedToCohort Boolean          @default(false)
+  publishedAt       DateTime?
+  metadata          Json?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  cohort       Cohort?      @relation(fields: [cohortId], references: [id], onDelete: SetNull)
+  mentee       User         @relation("MenteeBreakthroughs", fields: [menteeId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, menteeId, dedupeKey])
+  @@index([organizationId, cohortId, publishedToCohort])
+  @@index([menteeId, achievedAt])
+}
+
+model SelfCohortBridge {
+  id               String               @id @default(cuid())
+  organizationId   String
+  userId           String
+  cohortId         String?
+  sourceType       SelfBridgeSourceType
+  sourceId         String
+  targetMode       SelfBridgeTargetMode
+  targetKey        String
+  targetReportId   String?
+  discussionPostId String?
+  title            String
+  summary          String
+  externalUrl      String?
+  createdAt        DateTime             @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation("SelfBridgeAuthor", fields: [userId], references: [id], onDelete: Cascade)
+  cohort       Cohort?      @relation(fields: [cohortId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, userId, sourceType, sourceId, targetMode, targetKey])
+  @@index([organizationId, cohortId, createdAt])
+  @@index([userId, createdAt])
+}
+
+model WeeklyDigestDelivery {
+  id             String               @id @default(cuid())
+  organizationId String
+  userId         String
+  roleScope      DigestRoleScope
+  weekStartKey   String
+  weekEndKey     String
+  status         DigestDeliveryStatus
+  provider       String
+  recipientEmail String
+  subject        String
+  renderedText   String
+  renderedHtml   String
+  payloadJson    Json
+  errorMessage   String?
+  sentAt         DateTime?
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation("UserWeeklyDigests", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, userId, roleScope, weekStartKey])
+  @@index([userId, createdAt])
 }

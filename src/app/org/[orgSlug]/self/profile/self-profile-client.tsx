@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Settings, Github, ExternalLink, PowerOff } from "lucide-react";
+import { Settings, Github, Mail, ExternalLink, PowerOff } from "lucide-react";
 
 interface SelfProfileClientProps {
   orgId: string;
@@ -17,6 +17,13 @@ interface SelfProfileClientProps {
   selfTrackingEnabledAt: string | null;
   githubConfigured: boolean;
   githubAccount: { username: string; profileUrl: string } | null;
+  googleStatus: {
+    configured: boolean;
+    connected: boolean;
+    email: string | null;
+    status: string | null;
+    lastError: string | null;
+  };
 }
 
 export function SelfProfileClient({
@@ -30,7 +37,9 @@ export function SelfProfileClient({
   selfTrackingEnabledAt,
   githubConfigured,
   githubAccount,
+  googleStatus,
 }: SelfProfileClientProps) {
+  const connectGoogleUrl = `/api/auth/google?mode=user&orgSlug=${encodeURIComponent(orgSlug)}&returnTo=${encodeURIComponent(`/org/${orgSlug}/self/profile`)}`;
   const router = useRouter();
   const [disabling, setDisabling] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -122,6 +131,45 @@ export function SelfProfileClient({
           </Link>
         ) : (
           <p className="text-zinc-400">GitHub OAuth is not configured on this server.</p>
+        )}
+      </div>
+
+      <div className="rounded-xl border border-white/10 bg-white/[0.03] p-5 backdrop-blur-xl space-y-3 text-xs">
+        <h2 className="text-sm font-semibold text-white flex items-center gap-2">
+          <Mail className="h-4 w-4" /> Google Mail Connection
+        </h2>
+        <p className="text-zinc-400">
+          Connect your Google Mail account to send personal notifications and emails directly via Gmail.
+        </p>
+        {googleStatus.connected ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2.5">
+            <div>
+              <span className="font-mono text-emerald-300">{googleStatus.email || "Google Account"}</span>
+              <span className="ml-2 text-[11px] text-emerald-400 font-medium">Connected</span>
+            </div>
+            {googleStatus.configured && (
+              <a href={connectGoogleUrl} className="text-[11px] text-zinc-300 hover:text-white underline">
+                Reconnect
+              </a>
+            )}
+          </div>
+        ) : googleStatus.configured ? (
+          <div className="space-y-2.5">
+            {googleStatus.status && googleStatus.status !== "CONNECTED" && (
+              <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200">
+                Connection status: {googleStatus.status}
+                {googleStatus.lastError ? ` — ${googleStatus.lastError}` : ""}
+              </p>
+            )}
+            <a href={connectGoogleUrl}>
+              <Button size="sm" className="bg-emerald-500 text-zinc-950 font-semibold hover:bg-emerald-400 gap-1.5">
+                <Mail className="h-4 w-4" />
+                Connect Google Mail
+              </Button>
+            </a>
+          </div>
+        ) : (
+          <p className="text-zinc-400">Google OAuth is not configured on this server.</p>
         )}
       </div>
 

@@ -23,6 +23,8 @@ import {
   AlertCircle,
   Terminal,
   Mail,
+  Activity,
+  FileCheck2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SessionUser } from "@/server/auth/session";
@@ -58,6 +60,8 @@ export function Sidebar({ user, orgSlug }: SidebarProps) {
         title: "COMMAND CENTER",
         links: [
           { href: `/org/${orgSlug}/self`, label: "Overview", icon: LayoutDashboard },
+          { href: `/org/${orgSlug}/self/progress`, label: "My Progress", icon: Activity },
+          { href: `/org/${orgSlug}/self/dossier`, label: "Impact Dossier", icon: Award },
           { href: `/org/${orgSlug}/self/daily-log`, label: "Submit Daily Log", icon: FileText },
           { href: `/org/${orgSlug}/self/reports`, label: "Log History", icon: Layers },
         ],
@@ -166,6 +170,8 @@ export function Sidebar({ user, orgSlug }: SidebarProps) {
         title: "COMMAND CENTER",
         links: [
           { href: `/org/${orgSlug}/student`, label: "Overview", icon: LayoutDashboard },
+          { href: `/org/${orgSlug}/student/progress`, label: "Progress Hub", icon: Activity },
+          { href: `/org/${orgSlug}/student/dossier`, label: "Impact Dossier", icon: FileCheck2 },
           { href: `/org/${orgSlug}/student/daily-log`, label: "Submit Daily Log", icon: FileText },
           { href: `/org/${orgSlug}/student/reports`, label: "Report History", icon: Layers },
         ],

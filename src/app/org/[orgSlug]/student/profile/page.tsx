@@ -37,6 +37,7 @@ export default function StudentProfileSettingsPage({ params }: { params: { orgSl
   const [emailOnReportReview, setEmailOnReportReview] = useState(true);
   const [emailOnFeedback, setEmailOnFeedback] = useState(true);
   const [emailOnAnnouncement, setEmailOnAnnouncement] = useState(true);
+  const [emailOnWeeklyDigest, setEmailOnWeeklyDigest] = useState(true);
   const [inAppNotifications, setInAppNotifications] = useState(true);
 
   const [savingProfile, setSavingProfile] = useState(false);
@@ -67,6 +68,7 @@ export default function StudentProfileSettingsPage({ params }: { params: { orgSl
           setEmailOnReportReview(data.preferences.emailOnReportReview ?? true);
           setEmailOnFeedback(data.preferences.emailOnFeedback ?? true);
           setEmailOnAnnouncement(data.preferences.emailOnAnnouncement ?? true);
+          setEmailOnWeeklyDigest(data.preferences.emailOnWeeklyDigest ?? true);
           setInAppNotifications(data.preferences.inAppNotifications ?? true);
         }
       });
@@ -157,6 +159,7 @@ export default function StudentProfileSettingsPage({ params }: { params: { orgSl
       emailOnReportReview,
       emailOnFeedback,
       emailOnAnnouncement,
+      emailOnWeeklyDigest,
       inAppNotifications,
       [key]: val,
     };
@@ -172,6 +175,7 @@ export default function StudentProfileSettingsPage({ params }: { params: { orgSl
         if (key === "emailOnReportReview") setEmailOnReportReview(val);
         if (key === "emailOnFeedback") setEmailOnFeedback(val);
         if (key === "emailOnAnnouncement") setEmailOnAnnouncement(val);
+        if (key === "emailOnWeeklyDigest") setEmailOnWeeklyDigest(val);
         if (key === "inAppNotifications") setInAppNotifications(val);
       }
     } catch (err) {
@@ -437,6 +441,16 @@ export default function StudentProfileSettingsPage({ params }: { params: { orgSl
               className="rounded"
             />
             <span>Notify me on new cohort announcements</span>
+          </label>
+
+          <label className="flex items-center gap-2.5 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={emailOnWeeklyDigest}
+              onChange={(e) => handleUpdateNotificationPref("emailOnWeeklyDigest", e.target.checked)}
+              className="rounded"
+            />
+            <span>Receive Weekly Progress Wrap-Up Digest emails</span>
           </label>
 
           <label className="flex items-center gap-2.5 cursor-pointer">

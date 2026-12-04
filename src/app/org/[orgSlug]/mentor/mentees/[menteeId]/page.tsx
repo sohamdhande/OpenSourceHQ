@@ -78,7 +78,7 @@ export default async function MenteeProfileDetailPage({
         include: { cohort: true },
       },
       dailyReports: {
-        where: { organizationId: org.id, ...(mentorScoped ? { cohortId: { in: mentorCohortIds } } : {}) },
+        where: { organizationId: org.id, isSelfTracked: false, status: { not: "DRAFT" }, ...(mentorScoped ? { cohortId: { in: mentorCohortIds } } : {}) },
         include: {
           links: true,
           reviews: { include: { reviewer: { select: { id: true, name: true, imageUrl: true } } } },
@@ -102,7 +102,7 @@ export default async function MenteeProfileDetailPage({
         },
       },
       feedbackReceived: {
-        where: { organizationId: org.id },
+        where: { organizationId: org.id, deletedAt: null, status: "PUBLISHED" },
         include: { author: { select: { id: true, name: true, imageUrl: true } } },
         orderBy: { createdAt: "desc" },
       },

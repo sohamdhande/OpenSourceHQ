@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { SelfBridgeButton } from "@/components/progress/self-bridge-dialog";
 import { CheckCircle2, CheckSquare, Clock, Plus, Trash2 } from "lucide-react";
 
 interface PersonalTask {
@@ -257,6 +258,12 @@ export function SelfTasksClient({ organizationId, repositories, initialTasks }: 
                       Reopen
                     </Button>
                   )}
+                  <SelfBridgeButton
+                    organizationId={organizationId}
+                    sourceType="SELF_TASK"
+                    sourceId={task.id}
+                    sourceTitle={task.title}
+                  />
                   <Button
                     size="sm"
                     variant="ghost"

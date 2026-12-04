@@ -8,6 +8,7 @@ import { Github } from "lucide-react";
 import { isGitHubConfigured } from "@/features/github/github-service";
 import { fetchMemberGitHubTelemetry } from "@/features/github/github-stats";
 import { GitHubCommandCenter } from "@/components/github/github-command-center";
+import { SelfBridgeButton } from "@/components/progress/self-bridge-dialog";
 
 export default async function SelfGitHubPage({ params }: { params: { orgSlug: string } }) {
   const session = await getSession();
@@ -79,16 +80,45 @@ export default async function SelfGitHubPage({ params }: { params: { orgSlug: st
   }
 
   return (
-    <GitHubCommandCenter
-      ghAccount={{
-        id: ghAccount.id,
-        username: ghAccount.username,
-        avatarUrl: ghAccount.avatarUrl,
-        profileUrl: ghAccount.profileUrl,
-        connectedAt: ghAccount.connectedAt,
-      }}
-      githubStats={stats}
-      githubActivities={activities}
-    />
+    <div className="space-y-6">
+      {activities.length > 0 && (
+        <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-white">
+              Share Recent Verified GitHub Activity to a Cohort
+            </span>
+            <span className="text-[11px] font-mono text-zinc-400">Opt-in bridge</span>
+          </div>
+          <div className="space-y-2">
+            {activities.slice(0, 5).map((act) => (
+              <div
+                key={act.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2 text-xs"
+              >
+                <span className="text-zinc-200 truncate max-w-xl">{act.title}</span>
+                <SelfBridgeButton
+                  organizationId={org.id}
+                  sourceType="SELF_GITHUB_ACTIVITY"
+                  sourceId={act.id}
+                  sourceTitle={act.title}
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <GitHubCommandCenter
+        ghAccount={{
+          id: ghAccount.id,
+          username: ghAccount.username,
+          avatarUrl: ghAccount.avatarUrl,
+          profileUrl: ghAccount.profileUrl,
+          connectedAt: ghAccount.connectedAt,
+        }}
+        githubStats={stats}
+        githubActivities={activities}
+      />
+    </div>
   );
 }

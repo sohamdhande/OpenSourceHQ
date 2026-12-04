@@ -1,5 +1,6 @@
-import { PrismaClient, OrgRole, CohortStatus, ReportStatus, ReportVisibility, TaskPriority, TaskAssignmentStatus, TaskReviewDecision, ReportReviewDecision, GitHubActivityType, MilestoneStatus, FeedbackCategory, FeedbackVisibility, AttendanceStatus, UserStatus } from "@prisma/client";
+import { PrismaClient, OrgRole, CohortStatus, ReportStatus, ReportVisibility, TaskPriority, TaskAssignmentStatus, TaskReviewDecision, ReportReviewDecision, GitHubActivityType, MilestoneStatus, FeedbackCategory, FeedbackVisibility, AttendanceStatus, UserStatus, GoogleConnectionStatus, MeetingNoteStatus } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import { encryptToken } from "../src/lib/encryption";
 
 const prisma = new PrismaClient();
 
@@ -11,6 +12,15 @@ async function main() {
   console.log("Seeding OpenSourceHQ database...");
 
   // Clear existing records in correct relation order
+  await prisma.weeklyDigestDelivery.deleteMany();
+  await prisma.selfCohortBridge.deleteMany();
+  await prisma.cohortBreakthrough.deleteMany();
+  await prisma.meetingNote.deleteMany();
+  await prisma.googleAccount.deleteMany();
+  await prisma.taskTemplateItem.deleteMany();
+  await prisma.taskTemplate.deleteMany();
+  await prisma.authToken.deleteMany();
+  await prisma.rateLimitBucket.deleteMany();
   await prisma.auditLog.deleteMany();
   await prisma.notification.deleteMany();
   await prisma.notificationPreference.deleteMany();
@@ -130,6 +140,14 @@ async function main() {
             profileUrl: `https://github.com/${m.gh}`,
             avatarUrl: `https://avatars.githubusercontent.com/u/${Math.floor(Math.random() * 1000000)}?v=4`,
             connectionStatus: "CONNECTED",
+          },
+        },
+        googleAccount: {
+          create: {
+            email: m.email,
+            refreshTokenCiphertext: encryptToken(`dev-seed-refresh-token-${m.gh}`),
+            scope: "openid email https://www.googleapis.com/auth/gmail.send",
+            status: GoogleConnectionStatus.CONNECTED,
           },
         },
       },
@@ -299,6 +317,30 @@ async function main() {
         assignedById: mentor1.id, // Assigned by mentor Alex
         isPrimary: false,
         notes: "Focus on database optimization PRs and schema documentation.",
+      },
+      {
+        organizationId: org.id,
+        userId: mentees[1].id,
+        repositoryId: repo1.id,
+        assignedById: null,
+        isPrimary: true,
+        notes: null,
+      },
+      {
+        organizationId: org.id,
+        userId: mentees[2].id,
+        repositoryId: repo2.id,
+        assignedById: mentor2.id,
+        isPrimary: true,
+        notes: "Validation rules and review participation.",
+      },
+      {
+        organizationId: org.id,
+        userId: mentees[4].id,
+        repositoryId: repo3.id,
+        assignedById: null,
+        isPrimary: true,
+        notes: null,
       },
     ],
   });
@@ -516,10 +558,14 @@ async function main() {
     },
   });
 
-  // 7. Labeled GitHub Fixture Activities (isFixture: true)
+  // 7. Labeled GitHub Fixture Activities (isFixture: true) + Verified Non-Fixture Telemetry (isFixture: false)
   const ghAccount0 = mentees[0].githubAccounts[0];
   const ghAccount1 = mentees[1].githubAccounts[0];
+  const ghAccount2 = mentees[2].githubAccounts[0];
   const ghAccount4 = mentees[4].githubAccounts[0];
+
+  const nowMs = Date.now();
+  const hoursAgo = (h: number) => new Date(nowMs - h * 60 * 60 * 1000);
 
   await prisma.gitHubActivity.createMany({
     data: [
@@ -533,7 +579,7 @@ async function main() {
         summary: "Addresses race condition when kernel worker thread preempts socket dequeue.",
         url: "https://github.com/nstsdc/hyper-kernel/pull/42",
         isFixture: true,
-        occurredAt: new Date(Date.now() - 1000 * 60 * 60 * 36),
+        occurredAt: hoursAgo(36),
       },
       {
         organizationId: org.id,
@@ -545,7 +591,7 @@ async function main() {
         summary: "Merged by maintainer Alex Chen after passing CI suite.",
         url: "https://github.com/nstsdc/hyper-kernel/pull/42",
         isFixture: true,
-        occurredAt: new Date(Date.now() - 1000 * 60 * 60 * 12),
+        occurredAt: hoursAgo(12),
       },
       {
         organizationId: org.id,
@@ -557,7 +603,7 @@ async function main() {
         summary: "Implements ring buffer wrapper using mmap zero-copy technique.",
         url: "https://github.com/nstsdc/hyper-kernel/commit/a8f9c12",
         isFixture: true,
-        occurredAt: new Date(Date.now() - 1000 * 60 * 60 * 20),
+        occurredAt: hoursAgo(20),
       },
       {
         organizationId: org.id,
@@ -569,7 +615,99 @@ async function main() {
         summary: "Raft consensus election timeouts cause 200ms spike during network partition.",
         url: "https://github.com/nstsdc/distributed-cache/issues/24",
         isFixture: true,
-        occurredAt: new Date(Date.now() - 1000 * 60 * 60 * 48),
+        occurredAt: hoursAgo(48),
+      },
+      // Verified non-fixture telemetry (isFixture: false)
+      {
+        organizationId: org.id,
+        repositoryId: repo1.id,
+        githubAccountId: ghAccount0.id,
+        providerEventId: "evt_live_201",
+        activityType: GitHubActivityType.PULL_REQUEST_OPENED,
+        title: "PR #108: Optimize visit encounter validator batching",
+        summary: "Reduces SQL query count during encounter validation.",
+        url: "https://github.com/openmrs/openmrs-core/pull/108",
+        isFixture: false,
+        occurredAt: hoursAgo(72),
+        metadata: { number: 108 },
+      },
+      {
+        organizationId: org.id,
+        repositoryId: repo1.id,
+        githubAccountId: ghAccount0.id,
+        providerEventId: "evt_live_202",
+        activityType: GitHubActivityType.REVIEW_SUBMITTED,
+        title: "Reviewed PR #109: Add null-safety guard on encounter type",
+        summary: "Approved with minor test suggestion.",
+        url: "https://github.com/openmrs/openmrs-core/pull/109",
+        isFixture: false,
+        occurredAt: hoursAgo(48),
+        metadata: { number: 109, state: "APPROVED" },
+      },
+      {
+        organizationId: org.id,
+        repositoryId: repo1.id,
+        githubAccountId: ghAccount0.id,
+        providerEventId: "evt_live_203",
+        activityType: GitHubActivityType.PULL_REQUEST_MERGED,
+        title: "PR #108 Merged: Optimize visit encounter validator batching",
+        summary: "Merged into openmrs/openmrs-core:master.",
+        url: "https://github.com/openmrs/openmrs-core/pull/108",
+        isFixture: false,
+        occurredAt: hoursAgo(24),
+        metadata: { number: 108 },
+      },
+      {
+        organizationId: org.id,
+        repositoryId: repo1.id,
+        githubAccountId: ghAccount0.id,
+        providerEventId: "evt_live_204",
+        activityType: GitHubActivityType.COMMIT,
+        title: "fix(validator): handle empty observation group gracefully",
+        summary: "Added unit test coverage for empty obs group.",
+        url: "https://github.com/openmrs/openmrs-core/commit/d4e5f61",
+        isFixture: false,
+        occurredAt: hoursAgo(2),
+        metadata: { sha: "d4e5f61" },
+      },
+      {
+        organizationId: org.id,
+        repositoryId: repo2.id,
+        githubAccountId: ghAccount0.id,
+        providerEventId: "evt_live_205",
+        activityType: GitHubActivityType.PULL_REQUEST_OPENED,
+        title: "PR #312: Document concurrent reconciliation boundary invariants",
+        summary: "Clarifies effect cleanup ordering in docs.",
+        url: "https://github.com/facebook/react/pull/312",
+        isFixture: false,
+        occurredAt: hoursAgo(1),
+        metadata: { number: 312 },
+      },
+      {
+        organizationId: org.id,
+        repositoryId: repo1.id,
+        githubAccountId: ghAccount1.id,
+        providerEventId: "evt_live_206",
+        activityType: GitHubActivityType.PULL_REQUEST_OPENED,
+        title: "PR #112: Add zero-copy ring buffer benchmark harness",
+        summary: "Open awaiting maintainer review for >5 days.",
+        url: "https://github.com/openmrs/openmrs-core/pull/112",
+        isFixture: false,
+        occurredAt: hoursAgo(24 * 7),
+        metadata: { number: 112 },
+      },
+      {
+        organizationId: org.id,
+        repositoryId: repo2.id,
+        githubAccountId: ghAccount2.id,
+        providerEventId: "evt_live_207",
+        activityType: GitHubActivityType.PULL_REQUEST_OPENED,
+        title: "PR #18: Add AST validation rule for lock ordering",
+        summary: "Submitted for Cohort 1 task.",
+        url: "https://github.com/openmrs/openmrs-core/pull/18",
+        isFixture: false,
+        occurredAt: hoursAgo(30),
+        metadata: { number: 18 },
       },
     ],
   });
@@ -620,6 +758,16 @@ async function main() {
     },
   });
 
+  const milestone3 = await prisma.learningMilestone.create({
+    data: {
+      learningPathId: path1.id,
+      title: "Milestone 3: Consensus & Lock-Free Ring Architecture",
+      description: "Benchmark memory-barrier guarantees across producer/consumer boundaries.",
+      sortOrder: 3,
+      skillId: skill2.id,
+    },
+  });
+
   // Mentee milestones
   await prisma.menteeMilestone.create({
     data: {
@@ -642,6 +790,16 @@ async function main() {
     },
   });
 
+  await prisma.menteeMilestone.create({
+    data: {
+      menteeId: mentees[0].id,
+      milestoneId: milestone3.id,
+      status: MilestoneStatus.SUBMITTED,
+      evidenceUrl: "https://github.com/openmrs/openmrs-core/pull/108",
+      notes: "Submitted batching benchmark results and lock-free design writeup.",
+    },
+  });
+
   // 9. Feedback
   await prisma.feedback.create({
     data: {
@@ -650,8 +808,48 @@ async function main() {
       authorId: mentor1.id,
       category: FeedbackCategory.TECHNICAL,
       content: "Devon has shown an exceptional grasp of low-level systems programming. His attention to concurrency edge cases in the eBPF socket buffer PR was on par with senior maintainers.",
+      technicalStrengths: "Memory ordering primitives, clean C/Java abstractions, thorough unit benchmarks.",
+      areasForImprovement: "Break large PRs into smaller stacked reviews for faster upstream turnaround.",
+      codeQuality: "Strong",
+      communication: "Clear & concise",
+      collaboration: "Active reviewer",
+      problemSolving: "Systematic",
+      consistency: "Steady daily cadence",
+      recommendations: "Target two smaller upstream PRs in openmrs-core this week.",
+      privateNotes: "Mentor-only note: Keep monitoring pacing ahead of mid-cohort checkpoint.",
       visibility: FeedbackVisibility.PRIVATE_TO_MENTEE,
       acknowledgedAt: new Date(),
+    },
+  });
+
+  await prisma.feedback.create({
+    data: {
+      organizationId: org.id,
+      menteeId: mentees[0].id,
+      authorId: mentor2.id,
+      category: FeedbackCategory.COMMUNICATION,
+      content: "Your review summary on PR #109 gave the maintainer clear reproduction steps without noise.",
+      technicalStrengths: "Clear reproduction cases and concise PR descriptions.",
+      areasForImprovement: "Include latency percentiles directly in PR summary tables.",
+      codeQuality: "Good",
+      communication: "Strong",
+      collaboration: "Helpful peer reviews",
+      problemSolving: "Methodical",
+      consistency: "4-day streak",
+      recommendations: "Acknowledge this check-in note before our next 1:1.",
+      visibility: FeedbackVisibility.PRIVATE_TO_MENTEE,
+    },
+  });
+
+  await prisma.feedback.create({
+    data: {
+      organizationId: org.id,
+      menteeId: mentees[0].id,
+      authorId: mentor1.id,
+      category: FeedbackCategory.GENERAL,
+      content: "Internal mentor calibration: Devon is tracking ahead of Cohort 1 median.",
+      privateNotes: "Strictly internal calibration note for mentor sync.",
+      visibility: FeedbackVisibility.PRIVATE_TO_MENTORS,
     },
   });
 
@@ -663,6 +861,41 @@ async function main() {
       category: FeedbackCategory.COLLABORATION,
       content: "Kavita communicated proactively during cohort standups and helped teammates debug linker errors during cross-compilation.",
       visibility: FeedbackVisibility.PRIVATE_TO_MENTEE,
+    },
+  });
+
+  // 9b. 1:1 Meeting Notes (Finalized + Upcoming co-authored agenda)
+  await prisma.meetingNote.create({
+    data: {
+      organizationId: org.id,
+      cohortId: cohort1.id,
+      menteeId: mentees[0].id,
+      mentorId: mentor1.id,
+      meetingDate: new Date(Date.now() - 1000 * 60 * 60 * 24 * 6),
+      status: MeetingNoteStatus.FINALIZED,
+      agenda: "Review eBPF socket filter tracing task and upstream PR #108 readiness.",
+      notes: "Discussed memory barrier invariants and test harness coverage. Devon is ready to split benchmark changes.",
+      actionItems: "Split PR #108 benchmark script\nDocument ring buffer assumptions",
+      actionItemsJson: [
+        { id: "act_seed_1", text: "Split PR #108 benchmark script", completed: true, convertedTaskId: null },
+        { id: "act_seed_2", text: "Document ring buffer assumptions", completed: false, convertedTaskId: null },
+      ],
+      nextMeetingAt: new Date(Date.now() + 1000 * 60 * 60 * 24),
+    },
+  });
+
+  await prisma.meetingNote.create({
+    data: {
+      organizationId: org.id,
+      cohortId: cohort1.id,
+      menteeId: mentees[0].id,
+      mentorId: mentor1.id,
+      meetingDate: new Date(Date.now() + 1000 * 60 * 60 * 24),
+      status: MeetingNoteStatus.UPCOMING,
+      agenda: "1. Walk through ARM64 memory barrier blocker\n2. Review PR #312 scope",
+      notes: "",
+      agendaUpdatedById: mentees[0].id,
+      agendaUpdatedAt: new Date(),
     },
   });
 

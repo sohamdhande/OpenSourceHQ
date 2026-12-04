@@ -164,7 +164,14 @@ async function normalizeAndStoreActivity(
         isFixture: false,
         metadata: input.metadata || undefined,
       },
-      update: {},
+      update: {
+        activityType: input.activityType,
+        title: input.title.slice(0, 240),
+        summary: input.summary?.slice(0, 1000) ?? null,
+        url: input.url || null,
+        occurredAt: input.occurredAt || new Date(),
+        metadata: input.metadata || undefined,
+      },
     });
   };
 
@@ -175,7 +182,7 @@ async function normalizeAndStoreActivity(
       if (!commitSha) continue;
       const message = String(commit.message || "");
       await persistActivity({
-        providerEventId: `commit_${commitSha}`,
+        providerEventId: `commit_${repository.id}_${commitSha}`,
         activityType: GitHubActivityType.COMMIT,
         title: `Commit: ${message.split("\n")[0] || commitSha.slice(0, 8)}`,
         summary: message,
@@ -197,8 +204,9 @@ async function normalizeAndStoreActivity(
 
     const number = String(pr.number);
     const verb = action === "reopened" ? "reopened" : action;
+    const eventActionKey = action === "closed" && pr.merged === true ? "merged" : action;
     await persistActivity({
-      providerEventId: `pr_${repository.id}_${number}_${action}`,
+      providerEventId: `pr_${repository.id}_${number}_${eventActionKey}`,
       activityType,
       title: `PR #${number} ${verb}: ${String(pr.title || "")}`,
       summary: String(pr.body || ""),
@@ -250,7 +258,7 @@ async function normalizeAndStoreActivity(
       summary: String(review.body || review.state || ""),
       url: typeof review.html_url === "string" ? review.html_url : (typeof pr?.html_url === "string" ? pr.html_url : null),
       occurredAt: webhookDate(review.submitted_at),
-      metadata: { pullRequestNumber: number, state: String(review.state || "") },
+      metadata: { number: pr?.number !== undefined ? Number(pr.number) : null, pullRequestNumber: number, state: String(review.state || "") },
     });
     return;
   }

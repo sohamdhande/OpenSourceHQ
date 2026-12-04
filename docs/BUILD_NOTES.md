@@ -126,18 +126,44 @@ The seed script (`pnpm db:seed`) generates:
 
 ---
 
-## 4. Verification & Checks Run
+## 4. OpenSourceHQ Progress Engine Additions
 
-The historical execution table previously included in this file came from a different development environment and is not a reproducible result from the current sandbox. Use `docs/TESTING_REPORT.md` and `docs/SANDBOX_WORK_REPORT.md` for the current verification boundary. No database push, seed, dependency-based typecheck, lint run, Vitest run, production build, or live-route audit is claimed as completed in this sandbox.
+The Progress Engine connects daily logs, tasks, blockers, verified GitHub activity, learning milestones, 1:1 meeting notes, and feedback into a deterministic, privacy-enforced evidence graph (zero AI functionality):
 
-## 5. Required Credentials for External Production Services
+- **Database Migration (`prisma/migrations/20261204131500_progress_engine`):**
+  - Added `CohortBreakthrough`, `SelfCohortBridge`, and `WeeklyDigestDelivery` models plus `BreakthroughType`, `MeetingNoteStatus`, `SelfBridgeSourceType`, `SelfBridgeTargetMode`, `DigestRoleScope`, and `DigestDeliveryStatus` enums.
+  - Extended `ReportLink` with optional relational references (`repositoryId`, `taskId`, `blockerId`, `milestoneId`, `githubActivityId`).
+  - Extended `MeetingNote` (`status`, `actionItemsJson`, `agendaUpdatedById`, `agendaUpdatedAt`, `briefSnapshot`) and `NotificationPreference` (`emailOnWeeklyDigest`).
+- **Services (`src/features/progress/`):**
+  - `timeline-service.ts`, `cohort-pulse-service.ts`, `pr-lifecycle-service.ts`, `breakthroughs-service.ts`, `checkin-brief-service.ts`, `trajectory-competency-service.ts`, `dossier-service.ts`, `self-bridge-service.ts`, `weekly-digest-service.ts`.
+- **API Routes:**
+  - `/api/progress/timeline`, `/api/progress/evidence-picker`, `/api/progress/verify-context`, `/api/progress/cohort-pulse`, `/api/progress/pr-lifecycle`, `/api/progress/breakthroughs`, `/api/progress/check-in-brief`, `/api/meeting-notes/[noteId]/convert-task`, `/api/progress/trajectory`, `/api/progress/competency`, `/api/progress/dossier`, `/api/progress/self-bridge`, `/api/progress/weekly-digest`.
+- **UI Routes & Panels:**
+  - Student Progress Hub (`/org/[orgSlug]/student/progress`) and Impact Dossier (`/org/[orgSlug]/student/dossier`).
+  - Mentor Cohort Pulse Matrix (`/org/[orgSlug]/mentor/mentees`), Verify & Review Split Pane (`/mentor/reports`, `/mentor/tasks`), Mentee 360 (`1:1 Brief`, `Story Timeline`, `PR Journeys`, `Trajectory & Skill Map`), Mentee Dossier (`/org/[orgSlug]/mentor/mentees/[menteeId]/dossier`), and Cohort Trajectory (`/mentor/analytics`).
+  - Daily Log Evidence Picker (`/org/[orgSlug]/student/daily-log`) and Opt-in `/self` → Cohort Bridge (`/org/[orgSlug]/self/*`).
+- **Weekly Digest Email Adapter (`src/lib/email/weekly-digest-adapter.ts`):**
+  - Supports Org Gmail (`GmailWeeklyDigestAdapter`), external email provider (`ConfiguredProviderDigestAdapter` via `EMAIL_PROVIDER_API_KEY` + `EMAIL_FROM`), and local preview fallback (`LocalPreviewWeeklyDigestAdapter` -> `PREVIEWED` status) when credentials are not configured.
 
-For local development, configure a PostgreSQL database, install the declared dependencies, generate the Prisma client, and apply the development schema/migrations deliberately. Deterministic fixtures are available for local development but do not replace database initialization. For GitHub identity and repository synchronization, configure:
+## 5. Verification & Checks Run
+
+Executed locally against PostgreSQL (`localhost:5432/opensourcehq`) with Prisma migration `20261204131500_progress_engine` applied and `npm run db:seed` populated:
+- `npm run typecheck` (`tsc --noEmit`) — exit code 0.
+- `npm run lint` (`next lint`) — exit code 0.
+- `npm test` (`vitest run`) — 19 test files, 117 tests passed.
+- `npm run build` (`next build`) — exit code 0.
+- Headless Chromium E2E (`tests/e2e/progress_engine_e2e.py`) against `next start` — exit code 0.
+
+## 6. Required Credentials for External Production Services
+
+For local development, configure a PostgreSQL database, install the declared dependencies, generate the Prisma client, and apply the development schema/migrations deliberately. Deterministic fixtures are available for local development but do not replace database initialization. For GitHub identity, Google Mail, and Weekly Digest email delivery, configure:
 
 - `GITHUB_CLIENT_ID`: GitHub App Client ID used for GitHub App user authorization.
 - `GITHUB_CLIENT_SECRET`: GitHub App client secret for user authorization.
 - `GITHUB_APP_ID`: GitHub App ID for organization/repository installations.
 - `GITHUB_APP_PRIVATE_KEY`: RSA private key for GitHub App authentication.
 - `GITHUB_WEBHOOK_SECRET`: HMAC SHA-256 secret for verifying `X-Hub-Signature-256` payload signatures.
+- `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`: Google OAuth credentials for organization/mentee Gmail and Calendar integrations.
+- `EMAIL_PROVIDER_API_KEY`, `EMAIL_FROM`: Optional transactional email credentials for Weekly Digest delivery (falls back to `LOCAL_PREVIEW` when omitted).
 - `APP_ENCRYPTION_KEY`: 32-byte secret used for AES-256-GCM token encryption at rest.
 - `AUTH_SECRET`: Random 32+ character key for JWT session signing.

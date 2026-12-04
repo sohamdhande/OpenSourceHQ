@@ -11,27 +11,21 @@ export async function getOrganizationAnalytics(organizationId: string) {
     totalMentors,
     totalMentees,
     totalCohorts,
-    reports,
+    reportGroups,
     tasks,
-    blockers,
-    activities,
+    blockerGroups,
+    activeBlockerRows,
+    activityGroups,
     cohorts,
   ] = await Promise.all([
     prisma.organizationMembership.count({ where: { organizationId, role: "MENTOR", status: "ACTIVE" } }),
     prisma.organizationMembership.count({ where: { organizationId, role: "MENTEE", status: "ACTIVE" } }),
     prisma.cohort.count({ where: { organizationId, status: "ACTIVE" } }),
-    prisma.dailyReport.findMany({
+    prisma.dailyReport.groupBy({
+      by: ["cohortId", "status"],
       where: { organizationId, isSelfTracked: false },
-      select: {
-        id: true,
-        cohortId: true,
-        hoursSpent: true,
-        status: true,
-        reportDate: true,
-        createdAt: true,
-      },
-      orderBy: { reportDate: "desc" },
-      take: 5000,
+      _count: { id: true },
+      _sum: { hoursSpent: true },
     }),
     prisma.taskAssignment.findMany({
       where: {
@@ -40,40 +34,34 @@ export async function getOrganizationAnalytics(organizationId: string) {
         status: { not: "CANCELLED" },
       },
       select: {
-        id: true,
         status: true,
         task: { select: { cohortId: true } },
       },
-      orderBy: { assignedAt: "desc" },
-      take: 5000,
+    }),
+    prisma.blocker.groupBy({
+      by: ["cohortId", "status"],
+      where: { organizationId, isSelfTracked: false },
+      _count: { id: true },
     }),
     prisma.blocker.findMany({
-      where: { organizationId, isSelfTracked: false },
+      where: { organizationId, isSelfTracked: false, status: { not: "RESOLVED" } },
       select: {
         id: true,
-        cohortId: true,
         title: true,
         status: true,
         urgency: true,
         source: true,
         createdAt: true,
-        mentee: { select: { id: true, name: true, email: true } },
-        cohort: { select: { id: true, name: true } },
+        mentee: { select: { name: true, email: true } },
+        cohort: { select: { name: true } },
       },
       orderBy: { createdAt: "desc" },
-      take: 2000,
+      take: 100,
     }),
-    prisma.gitHubActivity.findMany({
+    prisma.gitHubActivity.groupBy({
+      by: ["activityType", "isFixture"],
       where: { organizationId },
-      select: {
-        id: true,
-        activityType: true,
-        occurredAt: true,
-        isFixture: true,
-        repository: { select: { id: true, name: true, fullName: true } },
-      },
-      orderBy: { occurredAt: "desc" },
-      take: 5000,
+      _count: { id: true },
     }),
     prisma.cohort.findMany({
       where: { organizationId, status: "ACTIVE" },
@@ -126,53 +114,143 @@ export async function getOrganizationAnalytics(organizationId: string) {
   const enrollmentCounts = countByCohort(enrollments);
   const mentorCounts = countByCohort(cohortMentors);
 
-  // Reports analytics
-  const nonDraftReports = reports.filter((r) => r.status !== "DRAFT");
-  const reportsCount = nonDraftReports.length;
-  const reviewedReportsCount = reports.filter(
-    (r) => r.status === "REVIEWED" || r.status === "CHANGES_REQUESTED"
-  ).length;
-  const pendingReviewReportsCount = reports.filter(
-    (r) => r.status === "SUBMITTED" || r.status === "UNDER_REVIEW" || r.status === "RESUBMITTED"
-  ).length;
-  const changesRequestedCount = reports.filter((r) => r.status === "CHANGES_REQUESTED").length;
-  const totalHoursLogged = Math.round(
-    reports.reduce((acc, r) => acc + (r.hoursSpent || 0), 0) * 10
-  ) / 10;
+  // Aggregate report metrics from groupBy rows in one pass
+  let allReportsCount = 0;
+  let reportsCount = 0;
+  let reviewedReportsCount = 0;
+  let pendingReviewReportsCount = 0;
+  let changesRequestedCount = 0;
+  let rawHoursTotal = 0;
+  const statusBreakdown = {
+    submitted: 0,
+    underReview: 0,
+    changesRequested: 0,
+    reviewed: 0,
+    draft: 0,
+  };
+  const reportStatsByCohort = new Map<
+    string,
+    { all: number; nonDraft: number; reviewed: number; hours: number }
+  >();
+
+  for (const g of reportGroups) {
+    const count = g._count.id;
+    const hours = g._sum.hoursSpent ?? 0;
+    allReportsCount += count;
+    rawHoursTotal += hours;
+
+    if (g.status !== "DRAFT") reportsCount += count;
+    if (g.status === "REVIEWED" || g.status === "CHANGES_REQUESTED") reviewedReportsCount += count;
+    if (g.status === "SUBMITTED" || g.status === "UNDER_REVIEW" || g.status === "RESUBMITTED") {
+      pendingReviewReportsCount += count;
+    }
+    if (g.status === "CHANGES_REQUESTED") {
+      changesRequestedCount += count;
+      statusBreakdown.changesRequested += count;
+    } else if (g.status === "SUBMITTED" || g.status === "RESUBMITTED") {
+      statusBreakdown.submitted += count;
+    } else if (g.status === "UNDER_REVIEW") {
+      statusBreakdown.underReview += count;
+    } else if (g.status === "REVIEWED") {
+      statusBreakdown.reviewed += count;
+    } else if (g.status === "DRAFT") {
+      statusBreakdown.draft += count;
+    }
+
+    if (g.cohortId) {
+      const prev = reportStatsByCohort.get(g.cohortId) ?? { all: 0, nonDraft: 0, reviewed: 0, hours: 0 };
+      prev.all += count;
+      prev.hours += hours;
+      if (g.status !== "DRAFT") prev.nonDraft += count;
+      if (g.status === "REVIEWED" || g.status === "CHANGES_REQUESTED") prev.reviewed += count;
+      reportStatsByCohort.set(g.cohortId, prev);
+    }
+  }
+
+  const totalHoursLogged = Math.round(rawHoursTotal * 10) / 10;
   const reportReviewRate = reportsCount > 0 ? Math.round((reviewedReportsCount / reportsCount) * 100) : 0;
 
-  // Report status breakdown
-  const statusBreakdown = {
-    submitted: reports.filter((r) => r.status === "SUBMITTED" || r.status === "RESUBMITTED").length,
-    underReview: reports.filter((r) => r.status === "UNDER_REVIEW").length,
-    changesRequested: changesRequestedCount,
-    reviewed: reports.filter((r) => r.status === "REVIEWED").length,
-    draft: reports.filter((r) => r.status === "DRAFT").length,
-  };
-
-  // Tasks analytics
+  // Aggregate task metrics in one pass
   const tasksCount = tasks.length;
-  const completedTasksCount = tasks.filter((t) => t.status === "COMPLETED").length;
-  const inProgressTasksCount = tasks.filter((t) => t.status === "IN_PROGRESS" || t.status === "SUBMITTED").length;
+  let completedTasksCount = 0;
+  let inProgressTasksCount = 0;
+  const taskStatsByCohort = new Map<string, { total: number; completed: number }>();
+  for (const t of tasks) {
+    if (t.status === "COMPLETED") completedTasksCount += 1;
+    if (t.status === "IN_PROGRESS" || t.status === "SUBMITTED") inProgressTasksCount += 1;
+    if (t.task.cohortId) {
+      const prev = taskStatsByCohort.get(t.task.cohortId) ?? { total: 0, completed: 0 };
+      prev.total += 1;
+      if (t.status === "COMPLETED") prev.completed += 1;
+      taskStatsByCohort.set(t.task.cohortId, prev);
+    }
+  }
   const taskCompletionRate = tasksCount > 0 ? Math.round((completedTasksCount / tasksCount) * 100) : 0;
 
-  // Blockers analytics
-  const totalBlockers = blockers.length;
-  const openBlockers = blockers.filter((b) => b.status !== "RESOLVED").length;
-  const resolvedBlockers = blockers.filter((b) => b.status === "RESOLVED").length;
+  // Aggregate blocker metrics from groupBy rows in one pass
+  let totalBlockers = 0;
+  let openBlockers = 0;
+  let resolvedBlockers = 0;
+  const openBlockersByCohort = new Map<string, number>();
+  for (const g of blockerGroups) {
+    const count = g._count.id;
+    totalBlockers += count;
+    if (g.status === "RESOLVED") {
+      resolvedBlockers += count;
+    } else {
+      openBlockers += count;
+      if (g.cohortId) {
+        openBlockersByCohort.set(g.cohortId, (openBlockersByCohort.get(g.cohortId) ?? 0) + count);
+      }
+    }
+  }
   const blockerResolutionRate = totalBlockers > 0 ? Math.round((resolvedBlockers / totalBlockers) * 100) : 0;
 
-  // GitHub activity breakdown
+  // Aggregate GitHub activity metrics from groupBy rows in one pass
+  let activityCount = 0;
+  let nonFixtureActivityCount = 0;
   const githubBreakdown = {
-    prsOpened: activities.filter((a) => a.activityType === "PULL_REQUEST_OPENED").length,
-    prsMerged: activities.filter((a) => a.activityType === "PULL_REQUEST_MERGED").length,
-    prsClosed: activities.filter((a) => a.activityType === "PULL_REQUEST_CLOSED").length,
-    commits: activities.filter((a) => a.activityType === "COMMIT").length,
-    reviews: activities.filter((a) => a.activityType === "REVIEW_SUBMITTED").length,
-    issues: activities.filter((a) => a.activityType === "ISSUE_OPENED" || a.activityType === "ISSUE_CLOSED").length,
-    comments: activities.filter((a) => a.activityType === "COMMENT_CREATED").length,
-    others: activities.filter((a) => !["PULL_REQUEST_OPENED", "PULL_REQUEST_MERGED", "PULL_REQUEST_CLOSED", "COMMIT", "REVIEW_SUBMITTED", "ISSUE_OPENED", "ISSUE_CLOSED", "COMMENT_CREATED"].includes(a.activityType)).length,
+    prsOpened: 0,
+    prsMerged: 0,
+    prsClosed: 0,
+    commits: 0,
+    reviews: 0,
+    issues: 0,
+    comments: 0,
+    others: 0,
   };
+  for (const g of activityGroups) {
+    const count = g._count.id;
+    activityCount += count;
+    if (!g.isFixture) nonFixtureActivityCount += count;
+    switch (g.activityType) {
+      case "PULL_REQUEST_OPENED":
+        githubBreakdown.prsOpened += count;
+        break;
+      case "PULL_REQUEST_MERGED":
+        githubBreakdown.prsMerged += count;
+        break;
+      case "PULL_REQUEST_CLOSED":
+        githubBreakdown.prsClosed += count;
+        break;
+      case "COMMIT":
+        githubBreakdown.commits += count;
+        break;
+      case "REVIEW_SUBMITTED":
+        githubBreakdown.reviews += count;
+        break;
+      case "ISSUE_OPENED":
+      case "ISSUE_CLOSED":
+        githubBreakdown.issues += count;
+        break;
+      case "COMMENT_CREATED":
+        githubBreakdown.comments += count;
+        break;
+      default:
+        githubBreakdown.others += count;
+        break;
+    }
+  }
 
   // Mentor to mentee ratio
   const ratioVal = totalMentors > 0 ? (totalMentees / totalMentors).toFixed(1) : "0.0";
@@ -180,21 +258,15 @@ export async function getOrganizationAnalytics(organizationId: string) {
 
   // Cohort breakdown
   const cohortComparison = cohorts.map((cohort) => {
-    const cohortReports = reports.filter((r) => r.cohortId === cohort.id);
-    const cohortNonDraft = cohortReports.filter((r) => r.status !== "DRAFT");
-    const cohortReviewed = cohortReports.filter(
-      (r) => r.status === "REVIEWED" || r.status === "CHANGES_REQUESTED"
-    );
-    const cohortHours = Math.round(cohortReports.reduce((acc, r) => acc + (r.hoursSpent || 0), 0) * 10) / 10;
-    const cohortTasks = tasks.filter((t) => t.task.cohortId === cohort.id);
-    const cohortCompletedTasks = cohortTasks.filter((t) => t.status === "COMPLETED").length;
-    const cohortOpenBlockers = blockers.filter((b) => b.cohortId === cohort.id && b.status !== "RESOLVED").length;
+    const rStats = reportStatsByCohort.get(cohort.id) ?? { all: 0, nonDraft: 0, reviewed: 0, hours: 0 };
+    const tStats = taskStatsByCohort.get(cohort.id) ?? { total: 0, completed: 0 };
+    const cohortOpenBlockers = openBlockersByCohort.get(cohort.id) ?? 0;
 
     const mentees = enrollmentCounts.get(cohort.id) || 0;
     const mentors = mentorCounts.get(cohort.id) || 0;
     const cRatio = mentors > 0 ? `1:${(mentees / mentors).toFixed(1)}` : `${mentees}:0`;
-    const cReviewRate = cohortNonDraft.length > 0 ? Math.round((cohortReviewed.length / cohortNonDraft.length) * 100) : 0;
-    const cTaskRate = cohortTasks.length > 0 ? Math.round((cohortCompletedTasks / cohortTasks.length) * 100) : 0;
+    const cReviewRate = rStats.nonDraft > 0 ? Math.round((rStats.reviewed / rStats.nonDraft) * 100) : 0;
+    const cTaskRate = tStats.total > 0 ? Math.round((tStats.completed / tStats.total) * 100) : 0;
 
     return {
       id: cohort.id,
@@ -204,32 +276,30 @@ export async function getOrganizationAnalytics(organizationId: string) {
       mentees,
       mentors,
       ratio: cRatio,
-      reports: cohortNonDraft.length,
-      allReports: cohortReports.length,
-      reviewedReports: cohortReviewed.length,
+      reports: rStats.nonDraft,
+      allReports: rStats.all,
+      reviewedReports: rStats.reviewed,
       reviewRate: cReviewRate,
-      hours: cohortHours,
-      tasks: cohortTasks.length,
-      completedTasks: cohortCompletedTasks,
+      hours: Math.round(rStats.hours * 10) / 10,
+      tasks: tStats.total,
+      completedTasks: tStats.completed,
       taskCompletionRate: cTaskRate,
       openBlockers: cohortOpenBlockers,
     };
   });
 
   // Active blockers needing attention
-  const activeBlockers = blockers
-    .filter((b) => b.status !== "RESOLVED")
-    .map((b) => ({
-      id: b.id,
-      title: b.title,
-      status: b.status,
-      urgency: b.urgency,
-      source: b.source,
-      createdAt: b.createdAt.toISOString(),
-      menteeName: b.mentee.name,
-      menteeEmail: b.mentee.email,
-      cohortName: b.cohort?.name || "Unassigned",
-    }));
+  const activeBlockers = activeBlockerRows.map((b) => ({
+    id: b.id,
+    title: b.title,
+    status: b.status,
+    urgency: b.urgency,
+    source: b.source,
+    createdAt: b.createdAt.toISOString(),
+    menteeName: b.mentee.name,
+    menteeEmail: b.mentee.email,
+    cohortName: b.cohort?.name || "Unassigned",
+  }));
 
   // GitHub Contributor Leaderboard
   const githubLeaderboard = await prisma.gitHubActivity.groupBy({
@@ -285,7 +355,7 @@ export async function getOrganizationAnalytics(organizationId: string) {
       totalCohorts,
       mentorMenteeRatio,
       reportsCount,
-      allReportsCount: reports.length,
+      allReportsCount,
       reviewedReportsCount,
       pendingReviewReportsCount,
       changesRequestedCount,
@@ -299,8 +369,8 @@ export async function getOrganizationAnalytics(organizationId: string) {
       openBlockers,
       resolvedBlockers,
       blockerResolutionRate,
-      activityCount: activities.length,
-      nonFixtureActivityCount: activities.filter((a) => !a.isFixture).length,
+      activityCount,
+      nonFixtureActivityCount,
       statusBreakdown,
       githubBreakdown,
       webhookHealth: {

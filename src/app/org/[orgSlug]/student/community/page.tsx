@@ -5,10 +5,13 @@ import React, { useState, useEffect } from "react";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
-import { MessageSquare, Pin, Plus, X } from "lucide-react";
+import { MessageSquare, Pin, Plus, Sparkles, X, ExternalLink } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import type { BreakthroughDto } from "@/features/progress/types";
 
 export default function StudentCommunityPage({ params }: { params: { orgSlug: string } }) {
   const [posts, setPosts] = useState<any[]>([]);
+  const [breakthroughs, setBreakthroughs] = useState<BreakthroughDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
   const [title, setTitle] = useState("");
@@ -24,9 +27,16 @@ export default function StudentCommunityPage({ params }: { params: { orgSlug: st
       const sessionData = await sessionRes.json();
       const orgId = sessionData.user?.activeOrgId;
       if (!orgId) throw new Error(sessionData.error?.message || "No active organization access.");
-      const res = await fetch(`/api/community/posts?organizationId=${encodeURIComponent(orgId)}`);
+      const [res, btRes] = await Promise.all([
+        fetch(`/api/community/posts?organizationId=${encodeURIComponent(orgId)}`),
+        fetch(`/api/progress/breakthroughs?organizationId=${encodeURIComponent(orgId)}&onlyPublished=true`),
+      ]);
       const data = await res.json();
       if (data.posts) setPosts(data.posts);
+      if (btRes.ok) {
+        const btData = await btRes.json();
+        setBreakthroughs(btData.breakthroughs || []);
+      }
     } catch (err) {
       console.error(err);
     } finally {
@@ -112,6 +122,40 @@ export default function StudentCommunityPage({ params }: { params: { orgSlug: st
           )}
         </Button>
       </div>
+
+      {breakthroughs.length > 0 && (
+        <Card className="border-amber-500/30 bg-gradient-to-r from-amber-500/10 via-card to-card">
+          <CardHeader className="pb-2">
+            <CardTitle className="flex items-center gap-2 text-sm">
+              <Sparkles className="h-4 w-4 text-amber-500" />
+              <span>Cohort Open-Source Breakthroughs ({breakthroughs.length})</span>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+            {breakthroughs.map((bt) => (
+              <div key={bt.id} className="rounded-lg border border-border bg-card p-3 space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-foreground">{bt.mentee.name}</span>
+                  <Badge variant="outline" className="font-mono text-[10px]">
+                    {bt.title}
+                  </Badge>
+                </div>
+                <p className="text-muted-foreground">{bt.summary}</p>
+                {bt.evidenceUrl && (
+                  <a
+                    href={bt.evidenceUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-primary hover:underline"
+                  >
+                    View proof <ExternalLink className="h-3 w-3" />
+                  </a>
+                )}
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
 
       {showCreate && (
         <Card>

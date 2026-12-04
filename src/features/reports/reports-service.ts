@@ -2,11 +2,22 @@ import { APP_TIMEZONE, formatDateTimeInTimeZone } from "@/lib/timezone";
 import { notifyCohortMentorsOfDailyReport } from "@/lib/email/report-mailer";
 import { notifyMenteeOfReportReviewEmail } from "@/lib/email/evaluation-mailer";
 import prisma from "@/lib/db";
-import { ReportStatus, ReportVisibility, ReportReviewDecision } from "@prisma/client";
+import { Prisma, ReportStatus, ReportVisibility, ReportReviewDecision } from "@prisma/client";
 import { logAudit } from "@/lib/audit";
 import { canReviewReport, canUseSelfTracking, canViewReport } from "@/server/authorization/policies";
 import { SessionUser } from "@/server/auth/session";
 import { requireUserGoogleConnected } from "@/features/integrations/user-gmail-service";
+
+export interface ReportLinkInput {
+  url: string;
+  label: string;
+  type?: string;
+  repositoryId?: string | null;
+  taskId?: string | null;
+  blockerId?: string | null;
+  milestoneId?: string | null;
+  githubActivityId?: string | null;
+}
 
 export interface CreateReportInput {
   organizationId: string;
@@ -21,7 +32,7 @@ export interface CreateReportInput {
   visibility?: ReportVisibility;
   status?: ReportStatus;
   revisionNotes?: string | null;
-  links?: { url: string; label: string; type?: string }[];
+  links?: ReportLinkInput[];
 }
 
 export interface CreateSelfTrackedReportInput {
@@ -33,7 +44,116 @@ export interface CreateSelfTrackedReportInput {
   nextSteps: string;
   hoursSpent?: number | null;
   status?: ReportStatus;
-  links?: { url: string; label: string; type?: string }[];
+  links?: ReportLinkInput[];
+}
+
+async function validateAndNormalizeReportLinks(
+  tx: Prisma.TransactionClient,
+  params: {
+    organizationId: string;
+    userId: string;
+    cohortId: string | null;
+    isSelfTracked: boolean;
+    links?: ReportLinkInput[];
+  }
+) {
+  const rawLinks = params.links ?? [];
+  if (rawLinks.length === 0) return [];
+
+  const repositoryIds = [...new Set(rawLinks.map((l) => l.repositoryId).filter((v): v is string => Boolean(v)))];
+  const taskIds = [...new Set(rawLinks.map((l) => l.taskId).filter((v): v is string => Boolean(v)))];
+  const blockerIds = [...new Set(rawLinks.map((l) => l.blockerId).filter((v): v is string => Boolean(v)))];
+  const milestoneIds = [...new Set(rawLinks.map((l) => l.milestoneId).filter((v): v is string => Boolean(v)))];
+  const githubActivityIds = [...new Set(rawLinks.map((l) => l.githubActivityId).filter((v): v is string => Boolean(v)))];
+
+  if (repositoryIds.length > 0) {
+    const repos = await tx.repository.findMany({
+      where: { id: { in: repositoryIds }, organizationId: params.organizationId },
+      select: { id: true },
+    });
+    if (repos.length !== repositoryIds.length) {
+      throw new Error("Referenced repository does not belong to this organization.");
+    }
+  }
+
+  if (taskIds.length > 0) {
+    const tasks = await tx.task.findMany({
+      where: {
+        id: { in: taskIds },
+        organizationId: params.organizationId,
+        isSelfTracked: params.isSelfTracked,
+        ...(params.isSelfTracked
+          ? { createdById: params.userId }
+          : {
+              ...(params.cohortId ? { OR: [{ cohortId: null }, { cohortId: params.cohortId }] } : {}),
+              assignments: { some: { menteeId: params.userId } },
+            }),
+      },
+      select: { id: true },
+    });
+    if (tasks.length !== taskIds.length) {
+      throw new Error("Referenced task is not assigned to you in this scope.");
+    }
+  }
+
+  if (blockerIds.length > 0) {
+    const blockers = await tx.blocker.findMany({
+      where: {
+        id: { in: blockerIds },
+        organizationId: params.organizationId,
+        menteeId: params.userId,
+        isSelfTracked: params.isSelfTracked,
+      },
+      select: { id: true },
+    });
+    if (blockers.length !== blockerIds.length) {
+      throw new Error("Referenced blocker is invalid for this report.");
+    }
+  }
+
+  if (milestoneIds.length > 0) {
+    const milestones = await tx.learningMilestone.findMany({
+      where: {
+        id: { in: milestoneIds },
+        learningPath: {
+          organizationId: params.organizationId,
+          ...(!params.isSelfTracked && params.cohortId
+            ? { OR: [{ cohortId: null }, { cohortId: params.cohortId }] }
+            : {}),
+        },
+      },
+      select: { id: true },
+    });
+    if (milestones.length !== milestoneIds.length) {
+      throw new Error("Referenced learning milestone is invalid for this cohort.");
+    }
+  }
+
+  if (githubActivityIds.length > 0) {
+    const activities = await tx.gitHubActivity.findMany({
+      where: {
+        id: { in: githubActivityIds },
+        organizationId: params.organizationId,
+        isFixture: false,
+        githubAccount: { userId: params.userId },
+      },
+      select: { id: true },
+    });
+    if (activities.length !== githubActivityIds.length) {
+      throw new Error("Referenced GitHub activity is invalid or unverified.");
+    }
+  }
+
+  return rawLinks.map((link) => ({
+    url: link.url,
+    label: link.label.trim(),
+    type: link.type || "GITHUB",
+    repositoryId: link.repositoryId || null,
+    taskId: link.taskId || null,
+    blockerId: link.blockerId || null,
+    milestoneId: link.milestoneId || null,
+    githubActivityId: link.githubActivityId || null,
+  }));
 }
 
 export async function submitSelfTrackedReport(user: SessionUser, input: CreateSelfTrackedReportInput) {
@@ -80,7 +200,13 @@ export async function submitSelfTrackedReport(user: SessionUser, input: CreateSe
       submittedAt: isBeingSubmitted ? new Date() : existing?.submittedAt ?? null,
       revisionNotes: null,
     };
-    const links = input.links?.map((link) => ({ url: link.url, label: link.label.trim(), type: link.type || "GITHUB" })) || [];
+    const links = await validateAndNormalizeReportLinks(tx, {
+      organizationId: input.organizationId,
+      userId: user.id,
+      cohortId: null,
+      isSelfTracked: true,
+      links: input.links,
+    });
 
     if (existing) {
       return tx.dailyReport.update({
@@ -194,7 +320,13 @@ export async function submitDailyReport(user: SessionUser, input: CreateReportIn
       submittedAt: isBeingSubmitted ? new Date() : existing?.submittedAt ?? null,
       revisionNotes: nextStatus === ReportStatus.RESUBMITTED ? input.revisionNotes?.trim() || null : null,
     };
-    const links = input.links?.map((link) => ({ url: link.url, label: link.label.trim(), type: link.type || "GITHUB" })) || [];
+    const links = await validateAndNormalizeReportLinks(tx, {
+      organizationId: input.organizationId,
+      userId: user.id,
+      cohortId: input.cohortId,
+      isSelfTracked: false,
+      links: input.links,
+    });
 
     let saved;
     if (existing) {

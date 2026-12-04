@@ -20,6 +20,16 @@ const SHORTCUTS = [
   { label: "Good-first-issue repos", query: "topic:good-first-issue" },
 ];
 
+async function readJsonSafe(response: Response): Promise<Record<string, any> | null> {
+  const contentType = response.headers.get("content-type") || "";
+  if (!contentType.includes("application/json")) return null;
+  try {
+    return (await response.json()) as Record<string, any>;
+  } catch {
+    return null;
+  }
+}
+
 export function MemberRepositoriesClient({ organizationId, orgSlug, initialSelected, role, targetUserId, targetName }: Props) {
   const router = useRouter();
   const [selected, setSelected] = useState(initialSelected);
@@ -42,10 +52,10 @@ export function MemberRepositoriesClient({ organizationId, orgSlug, initialSelec
     try {
       const params = new URLSearchParams({ organizationId, q });
       const response = await fetch(`/api/github/repositories/search?${params}`);
-      const data = await response.json();
-      if (!response.ok) throw new Error(data?.error?.message || "Repository search failed.");
-      setResults(data.repositories || []);
-      if (!data.repositories?.length) setNotice("No public repository matched. Check the spelling or paste the exact GitHub repository URL.");
+      const data = await readJsonSafe(response);
+      if (!response.ok) throw new Error(data?.error?.message || `Repository search failed (HTTP ${response.status}).`);
+      setResults((data?.repositories as RemoteRepository[]) || []);
+      if (!data?.repositories?.length) setNotice("No public repository matched. Check the spelling or paste the exact GitHub repository URL.");
     } catch (e) { setError(e instanceof Error ? e.message : "Repository search failed."); }
     finally { setSearching(false); }
   };
@@ -54,8 +64,8 @@ export function MemberRepositoriesClient({ organizationId, orgSlug, initialSelec
     setSavingId(repo.id); setError(null); setNotice(null);
     try {
       const response = await fetch("/api/member-repositories", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ organizationId, userId: targetUserId, repositoryUrl: repo.html_url, isPrimary: selected.length === 0 }) });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data?.error?.message || "Could not add repository.");
+      const data = await readJsonSafe(response);
+      if (!response.ok || !data?.userRepository) throw new Error(data?.error?.message || `Could not add repository (HTTP ${response.status}).`);
       const record = data.userRepository as SelectedRepository;
       setSelected((current) => {
         const next = current.filter((item) => item.repositoryId !== record.repositoryId);
@@ -71,8 +81,8 @@ export function MemberRepositoriesClient({ organizationId, orgSlug, initialSelec
     setSavingId(record.id); setError(null);
     try {
       const response = await fetch("/api/member-repositories", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ organizationId, userId: targetUserId, repositoryId: record.repositoryId, isPrimary: true }) });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data?.error?.message || "Could not update primary repository.");
+      const data = await readJsonSafe(response);
+      if (!response.ok) throw new Error(data?.error?.message || `Could not update primary repository (HTTP ${response.status}).`);
       setSelected((current) => current.map((item) => ({ ...item, isPrimary: item.id === record.id })));
       setNotice(`${record.repository.fullName} is now your primary focus.`);
     } catch (e) { setError(e instanceof Error ? e.message : "Could not update primary repository."); }
@@ -83,8 +93,8 @@ export function MemberRepositoriesClient({ organizationId, orgSlug, initialSelec
     setRemovingId(record.id); setError(null);
     try {
       const response = await fetch(`/api/member-repositories?id=${encodeURIComponent(record.id)}`, { method: "DELETE" });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data?.error?.message || "Could not remove repository.");
+      const data = await readJsonSafe(response);
+      if (!response.ok) throw new Error(data?.error?.message || `Could not remove repository (HTTP ${response.status}).`);
       setSelected((current) => {
         const next = current.filter((item) => item.id !== record.id);
         if (record.isPrimary && next.length) next[0] = { ...next[0], isPrimary: true };
@@ -101,8 +111,8 @@ export function MemberRepositoriesClient({ organizationId, orgSlug, initialSelec
     setSyncingId(record.id); setError(null); setNotice(null);
     try {
       const response = await fetch(`/api/github/repositories/${encodeURIComponent(record.repositoryId)}/sync`, { method: "POST" });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data?.error?.message || "Repository sync failed.");
+      const data = await readJsonSafe(response);
+      if (!response.ok || !data?.result) throw new Error(data?.error?.message || `Repository sync failed (HTTP ${response.status}).`);
       setSelected((current) => current.map((item) => item.id === record.id ? { ...item, repository: { ...item.repository, lastSyncedAt: new Date().toISOString(), syncStatus: "ACTIVE" } } : item));
       setNotice(`Synced ${record.repository.fullName}: ${data.result.commits} commits, ${data.result.pullRequests} pull requests and ${data.result.issues} issues checked.`);
       router.refresh();

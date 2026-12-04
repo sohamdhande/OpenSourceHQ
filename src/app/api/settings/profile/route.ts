@@ -3,7 +3,6 @@ import { getSession } from "@/server/auth/session";
 import prisma from "@/lib/db";
 import bcrypt from "bcryptjs";
 import { ProfileUpdateSchema, PasswordChangeSchema } from "@/lib/schemas";
-import { APP_TIMEZONE } from "@/lib/timezone";
 
 export async function GET() {
   const session = await getSession();
@@ -57,10 +56,19 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: { code: "UNAUTHORIZED", message: "Sign in required" } }, { status: 401 });
   }
 
-  const body = await req.json();
+  let body: Record<string, unknown>;
+  try {
+    const raw: unknown = await req.json();
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+      return NextResponse.json({ error: { code: "VALIDATION_ERROR", message: "Request body must be a JSON object" } }, { status: 400 });
+    }
+    body = raw as Record<string, unknown>;
+  } catch {
+    return NextResponse.json({ error: { code: "INVALID_JSON", message: "Invalid JSON body" } }, { status: 400 });
+  }
 
   // If password change is requested
-  if (body.currentPassword && body.newPassword) {
+  if (Boolean(body.currentPassword) || Boolean(body.newPassword)) {
     const parsedPw = PasswordChangeSchema.safeParse(body);
     if (!parsedPw.success) {
       return NextResponse.json({ error: { code: "VALIDATION_ERROR", message: parsedPw.error.message } }, { status: 400 });
@@ -98,7 +106,7 @@ export async function PATCH(req: NextRequest) {
     where: { id: session.id },
     data: {
       name: parsedProfile.data.name,
-      timezone: APP_TIMEZONE,
+      timezone: parsedProfile.data.timezone,
     },
   });
 
